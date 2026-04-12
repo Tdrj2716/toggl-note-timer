@@ -1,0 +1,59 @@
+/* Toggl Note Timer View Styles */
+
+.toggl-note-timer-view {
+	padding: 16px;
+}
+
+.toggl-note-timer-view h4 {
+	margin: 0 0 16px 0;
+	padding-bottom: 8px;
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+/* Timer display */
+.toggl-timer-display {
+	font-size: 2em;
+	font-weight: bold;
+	text-align: center;
+	padding: 16px;
+	margin-bottom: 16px;
+	background: var(--background-secondary);
+	border-radius: 8px;
+}
+
+/* Info items */
+.toggl-info-item {
+	margin-bottom: 8px;
+}
+
+.toggl-info-label {
+	color: var(--text-muted);
+}
+
+.toggl-info-value {
+	font-weight: 500;
+}
+
+/* Warning area */
+.toggl-warning {
+	margin: 12px 0;
+}
+
+.toggl-warning-message {
+	padding: 8px 12px;
+	background: var(--background-modifier-error);
+	color: var(--text-error);
+	border-radius: 4px;
+	font-size: 0.9em;
+}
+
+/* Button section */
+.toggl-button-section {
+	display: flex;
+	gap: 8px;
+	margin-top: 16px;
+}
+
+.toggl-button-section button {
+	flex: 1;
+}
