@@ -1,0 +1,10 @@
+{
+	"id": "toggl-note-timer",
+	"name": "Toggl Note Timer",
+	"version": "1.0.0",
+	"minAppVersion": "0.15.0",
+	"description": "Track time with Toggl directly from Obsidian notes. Create time entries linked to your markdown files.",
+	"author": "",
+	"authorUrl": "",
+	"isDesktopOnly": false
+}

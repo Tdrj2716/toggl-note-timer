@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Build output (optional - some prefer to commit main.js)
+# main.js
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Claude Code
+.claude/
+
+# Debug
+*.log
