@@ -1,0 +1,202 @@
+import { requestUrl, RequestUrlParam } from 'obsidian';
+import {
+	TogglWorkspace,
+	TogglProject,
+	TogglTimeEntry,
+	TogglUser,
+} from './types';
+
+const TOGGL_API_BASE = 'https://api.track.toggl.com/api/v9';
+
+export class TogglApiError extends Error {
+	constructor(
+		message: string,
+		public statusCode: number,
+		public isRateLimited: boolean = false
+	) {
+		super(message);
+		this.name = 'TogglApiError';
+	}
+}
+
+export class TogglApi {
+	private apiToken: string;
+
+	constructor(apiToken: string) {
+		this.apiToken = apiToken;
+	}
+
+	private getAuthHeader(): string {
+		const credentials = `${this.apiToken}:api_token`;
+		return 'Basic ' + btoa(credentials);
+	}
+
+	private async request<T>(
+		method: string,
+		endpoint: string,
+		body?: object
+	): Promise<T> {
+		const params: RequestUrlParam = {
+			url: `${TOGGL_API_BASE}${endpoint}`,
+			method: method,
+			headers: {
+				'Authorization': this.getAuthHeader(),
+				'Content-Type': 'application/json',
+			},
+		};
+
+		if (body) {
+			params.body = JSON.stringify(body);
+		}
+
+		try {
+			const response = await requestUrl(params);
+
+			if (response.status === 429 || response.status === 402) {
+				throw new TogglApiError(
+					'API rate limit exceeded. Please wait before trying again.',
+					response.status,
+					true
+				);
+			}
+
+			if (response.status >= 400) {
+				throw new TogglApiError(
+					`API request failed: ${response.status}`,
+					response.status
+				);
+			}
+
+			return response.json as T;
+		} catch (error) {
+			if (error instanceof TogglApiError) {
+				throw error;
+			}
+			throw new TogglApiError(
+				`Network error: ${error instanceof Error ? error.message : 'Unknown error'}`,
+				0
+			);
+		}
+	}
+
+	// Get current user info
+	async getMe(): Promise<TogglUser> {
+		return this.request<TogglUser>('GET', '/me');
+	}
+
+	// Get all workspaces for the user
+	async getWorkspaces(): Promise<TogglWorkspace[]> {
+		return this.request<TogglWorkspace[]>('GET', '/workspaces');
+	}
+
+	// Get projects for a workspace
+	async getProjects(workspaceId: string): Promise<TogglProject[]> {
+		const projects = await this.request<TogglProject[]>(
+			'GET',
+			`/workspaces/${workspaceId}/projects`
+		);
+		// Filter to only active projects
+		return projects.filter((p) => p.active);
+	}
+
+	// Get current running time entry
+	async getCurrentEntry(): Promise<TogglTimeEntry | null> {
+		const entry = await this.request<TogglTimeEntry | null>(
+			'GET',
+			'/me/time_entries/current'
+		);
+		return entry;
+	}
+
+	// Start a new time entry
+	async startEntry(
+		workspaceId: string,
+		description: string,
+		projectId?: number
+	): Promise<TogglTimeEntry> {
+		const now = new Date();
+		const body: {
+			created_with: string;
+			description: string;
+			start: string;
+			duration: number;
+			workspace_id: number;
+			project_id?: number;
+		} = {
+			created_with: 'obsidian-toggl-note-timer',
+			description: description,
+			start: now.toISOString(),
+			duration: -1, // Negative duration means running
+			workspace_id: parseInt(workspaceId),
+		};
+
+		if (projectId) {
+			body.project_id = projectId;
+		}
+
+		return this.request<TogglTimeEntry>(
+			'POST',
+			`/workspaces/${workspaceId}/time_entries`,
+			body
+		);
+	}
+
+	// Stop a running time entry
+	async stopEntry(
+		workspaceId: string,
+		entryId: number
+	): Promise<TogglTimeEntry> {
+		return this.request<TogglTimeEntry>(
+			'PATCH',
+			`/workspaces/${workspaceId}/time_entries/${entryId}/stop`
+		);
+	}
+
+	// Get time entries for duration calculation
+	async getTimeEntries(
+		startDate: Date,
+		endDate: Date
+	): Promise<TogglTimeEntry[]> {
+		const start = startDate.toISOString();
+		const end = endDate.toISOString();
+		return this.request<TogglTimeEntry[]>(
+			'GET',
+			`/me/time_entries?start_date=${encodeURIComponent(start)}&end_date=${encodeURIComponent(end)}`
+		);
+	}
+
+	// Calculate total duration for a specific project and description
+	async calculateDuration(
+		projectId: number,
+		description: string,
+		periodDays: number
+	): Promise<number> {
+		const endDate = new Date();
+		const startDate = new Date();
+		startDate.setDate(startDate.getDate() - periodDays);
+
+		const entries = await this.getTimeEntries(startDate, endDate);
+
+		// Filter entries by project and description, sum up durations
+		const totalSeconds = entries
+			.filter(
+				(entry) =>
+					entry.project_id === projectId &&
+					entry.description === description &&
+					entry.duration > 0 // Only completed entries
+			)
+			.reduce((sum, entry) => sum + entry.duration, 0);
+
+		return totalSeconds;
+	}
+
+	// Validate API token by attempting to get user info
+	async validateToken(): Promise<boolean> {
+		try {
+			await this.getMe();
+			return true;
+		} catch {
+			return false;
+		}
+	}
+}
