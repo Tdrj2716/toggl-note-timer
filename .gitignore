@@ -19,3 +19,6 @@ Thumbs.db
 
 # Debug
 *.log
+
+# Plugin data (contains API tokens)
+data.json
