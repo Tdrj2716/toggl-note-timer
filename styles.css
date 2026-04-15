@@ -8,6 +8,9 @@
 	margin: 0 0 16px 0;
 	padding-bottom: 8px;
 	border-bottom: 1px solid var(--background-modifier-border);
+	display: flex;
+	align-items: center;
+	gap: 8px;
 }
 
 /* Timer display */
@@ -15,23 +18,36 @@
 	font-size: 2em;
 	font-weight: bold;
 	text-align: center;
-	padding: 16px;
+	padding: 20px 16px;
 	margin-bottom: 16px;
-	background: var(--background-secondary);
+	background: var(--interactive-accent);
+	color: var(--text-on-accent);
 	border-radius: 8px;
+	font-family: monospace;
 }
 
 /* Info items */
 .toggl-info-item {
 	margin-bottom: 8px;
+	padding: 8px 12px;
+	background: var(--background-secondary);
+	border-radius: 4px;
 }
 
 .toggl-info-label {
 	color: var(--text-muted);
+	font-size: 0.85em;
 }
 
 .toggl-info-value {
 	font-weight: 500;
+	display: block;
+	margin-top: 2px;
+}
+
+/* File display */
+.setting-item-description {
+	padding: 8px 0;
 }
 
 /* Warning area */
@@ -40,20 +56,63 @@
 }
 
 .toggl-warning-message {
-	padding: 8px 12px;
+	padding: 10px 12px;
 	background: var(--background-modifier-error);
 	color: var(--text-error);
 	border-radius: 4px;
 	font-size: 0.9em;
+	border-left: 3px solid var(--text-error);
 }
 
 /* Button section */
 .toggl-button-section {
 	display: flex;
 	gap: 8px;
-	margin-top: 16px;
+	margin-top: 20px;
 }
 
 .toggl-button-section button {
 	flex: 1;
+	padding: 10px 16px;
+	font-weight: 500;
+}
+
+.toggl-button-section button:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+/* Mod warning button (End button) */
+.toggl-button-section button.mod-warning {
+	background: var(--background-modifier-error);
+	color: var(--text-on-accent);
+}
+
+.toggl-button-section button.mod-warning:hover {
+	background: var(--background-modifier-error-hover);
+}
+
+/* Status indicator for running state */
+.toggl-note-timer-view.is-running {
+	border-left: 3px solid var(--interactive-accent);
+}
+
+/* Project dropdown styling */
+.toggl-note-timer-view .setting-item {
+	border: none;
+	padding: 8px 0;
+}
+
+.toggl-note-timer-view .setting-item-name {
+	font-size: 0.85em;
+	color: var(--text-muted);
+	margin-bottom: 4px;
+}
+
+.toggl-note-timer-view .setting-item-control {
+	width: 100%;
+}
+
+.toggl-note-timer-view .setting-item-control select {
+	width: 100%;
 }
