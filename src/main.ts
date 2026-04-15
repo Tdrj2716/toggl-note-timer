@@ -6,7 +6,7 @@ import {
 	TogglProject,
 } from './types';
 import { TogglNoteTimerSettingTab } from './settings';
-import { TogglApi } from './toggl-api';
+import { TogglApi, TogglApiError } from './toggl-api';
 import { TogglNoteTimerView, VIEW_TYPE_TOGGL_TIMER } from './view';
 import { FrontmatterManager } from './frontmatter';
 import { EntryTitleGenerator } from './entry-title';
@@ -163,7 +163,7 @@ export default class TogglNoteTimerPlugin extends Plugin {
 		try {
 			this.projects = await this.api.getProjects(this.settings.workspaceId);
 		} catch (error) {
-			console.error('Failed to load projects:', error);
+			this.showError(error, 'Failed to load projects');
 			this.projects = [];
 		}
 	}
@@ -171,6 +171,16 @@ export default class TogglNoteTimerPlugin extends Plugin {
 	// Get project by ID
 	getProjectById(projectId: number): TogglProject | undefined {
 		return this.projects.find((p) => p.id === projectId);
+	}
+
+	// Show error notification with user-friendly message
+	private showError(error: unknown, fallbackMessage: string): void {
+		if (error instanceof TogglApiError) {
+			new Notice(error.getUserFriendlyMessage());
+		} else {
+			new Notice(fallbackMessage);
+		}
+		console.error(fallbackMessage, error);
 	}
 
 	// Start timer for a file
@@ -208,8 +218,7 @@ export default class TogglNoteTimerPlugin extends Plugin {
 
 			new Notice(`Timer started: ${title}`);
 		} catch (error) {
-			console.error('Failed to start timer:', error);
-			new Notice('Failed to start timer. Check console for details.');
+			this.showError(error, 'Failed to start timer');
 			throw error;
 		}
 	}
@@ -252,8 +261,7 @@ export default class TogglNoteTimerPlugin extends Plugin {
 
 			new Notice('Timer stopped');
 		} catch (error) {
-			console.error('Failed to stop timer:', error);
-			new Notice('Failed to stop timer. Check console for details.');
+			this.showError(error, 'Failed to stop timer');
 			throw error;
 		}
 	}
@@ -310,8 +318,7 @@ export default class TogglNoteTimerPlugin extends Plugin {
 
 			new Notice('Timer ended');
 		} catch (error) {
-			console.error('Failed to end timer:', error);
-			new Notice('Failed to end timer. Check console for details.');
+			this.showError(error, 'Failed to end timer');
 			throw error;
 		}
 	}
@@ -433,7 +440,10 @@ export default class TogglNoteTimerPlugin extends Plugin {
 			}
 		} catch (error) {
 			console.error('Sync failed:', error);
-			// Don't stop syncing on error, just log it
+			// Show error for rate limiting, but don't stop syncing
+			if (error instanceof TogglApiError && error.isRateLimited) {
+				new Notice('Toggl API rate limit reached. Sync will retry later.');
+			}
 		}
 	}
 }
