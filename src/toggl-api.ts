@@ -8,7 +8,17 @@ import {
 
 const TOGGL_API_BASE = 'https://api.track.toggl.com/api/v9';
 
+export type TogglApiErrorType =
+	| 'rate_limited'
+	| 'unauthorized'
+	| 'not_found'
+	| 'server_error'
+	| 'network_error'
+	| 'unknown';
+
 export class TogglApiError extends Error {
+	public readonly errorType: TogglApiErrorType;
+
 	constructor(
 		message: string,
 		public statusCode: number,
@@ -16,6 +26,33 @@ export class TogglApiError extends Error {
 	) {
 		super(message);
 		this.name = 'TogglApiError';
+		this.errorType = this.determineErrorType(statusCode);
+	}
+
+	private determineErrorType(statusCode: number): TogglApiErrorType {
+		if (statusCode === 429 || statusCode === 402) return 'rate_limited';
+		if (statusCode === 401 || statusCode === 403) return 'unauthorized';
+		if (statusCode === 404) return 'not_found';
+		if (statusCode >= 500) return 'server_error';
+		if (statusCode === 0) return 'network_error';
+		return 'unknown';
+	}
+
+	getUserFriendlyMessage(): string {
+		switch (this.errorType) {
+			case 'rate_limited':
+				return 'API rate limit exceeded. Please wait a few minutes before trying again.';
+			case 'unauthorized':
+				return 'Invalid API token. Please check your Toggl API token in settings.';
+			case 'not_found':
+				return 'Resource not found. The entry may have been deleted.';
+			case 'server_error':
+				return 'Toggl server error. Please try again later.';
+			case 'network_error':
+				return 'Network error. Please check your internet connection.';
+			default:
+				return `An error occurred: ${this.message}`;
+		}
 	}
 }
 
@@ -54,15 +91,36 @@ export class TogglApi {
 
 			if (response.status === 429 || response.status === 402) {
 				throw new TogglApiError(
-					'API rate limit exceeded. Please wait before trying again.',
+					'API rate limit exceeded',
 					response.status,
 					true
 				);
 			}
 
+			if (response.status === 401 || response.status === 403) {
+				throw new TogglApiError(
+					'Authentication failed',
+					response.status
+				);
+			}
+
+			if (response.status === 404) {
+				throw new TogglApiError(
+					'Resource not found',
+					response.status
+				);
+			}
+
+			if (response.status >= 500) {
+				throw new TogglApiError(
+					'Server error',
+					response.status
+				);
+			}
+
 			if (response.status >= 400) {
 				throw new TogglApiError(
-					`API request failed: ${response.status}`,
+					`Request failed: ${response.status}`,
 					response.status
 				);
 			}
@@ -73,7 +131,7 @@ export class TogglApi {
 				throw error;
 			}
 			throw new TogglApiError(
-				`Network error: ${error instanceof Error ? error.message : 'Unknown error'}`,
+				error instanceof Error ? error.message : 'Unknown network error',
 				0
 			);
 		}
