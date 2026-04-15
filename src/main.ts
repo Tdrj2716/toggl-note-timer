@@ -32,6 +32,7 @@ export default class TogglNoteTimerPlugin extends Plugin {
 	frontmatterManager: FrontmatterManager | null = null;
 	entryTitleGenerator: EntryTitleGenerator | null = null;
 	private view: TogglNoteTimerView | null = null;
+	private syncIntervalId: number | null = null;
 
 	async onload(): Promise<void> {
 		await this.loadPluginData();
@@ -72,10 +73,19 @@ export default class TogglNoteTimerPlugin extends Plugin {
 			},
 		});
 
+		// Restore running state on startup
+		await this.restoreRunningState();
+
+		// Start periodic sync if there's a running entry
+		this.startPeriodicSync();
+
 		console.log('Toggl Note Timer plugin loaded');
 	}
 
 	onunload(): void {
+		// Stop periodic sync
+		this.stopPeriodicSync();
+
 		// Detach view leaves
 		this.app.workspace.detachLeavesOfType(VIEW_TYPE_TOGGL_TIMER);
 		console.log('Toggl Note Timer plugin unloaded');
@@ -193,6 +203,9 @@ export default class TogglNoteTimerPlugin extends Plugin {
 			// Update frontmatter
 			await this.frontmatterManager.onStart(file, projectId);
 
+			// Start periodic sync
+			this.startPeriodicSync();
+
 			new Notice(`Timer started: ${title}`);
 		} catch (error) {
 			console.error('Failed to start timer:', error);
@@ -233,6 +246,9 @@ export default class TogglNoteTimerPlugin extends Plugin {
 			// Clear running state
 			this.runningState = DEFAULT_RUNNING_STATE;
 			await this.saveRunningState();
+
+			// Stop periodic sync
+			this.stopPeriodicSync();
 
 			new Notice('Timer stopped');
 		} catch (error) {
@@ -289,6 +305,9 @@ export default class TogglNoteTimerPlugin extends Plugin {
 			this.runningState = DEFAULT_RUNNING_STATE;
 			await this.saveRunningState();
 
+			// Stop periodic sync
+			this.stopPeriodicSync();
+
 			new Notice('Timer ended');
 		} catch (error) {
 			console.error('Failed to end timer:', error);
@@ -301,6 +320,120 @@ export default class TogglNoteTimerPlugin extends Plugin {
 	refreshView(): void {
 		if (this.view) {
 			this.view.refresh();
+		}
+	}
+
+	// Restore running state on startup
+	private async restoreRunningState(): Promise<void> {
+		if (!this.api) return;
+
+		try {
+			// Get current running entry from Toggl
+			const currentEntry = await this.api.getCurrentEntry();
+
+			if (currentEntry && this.runningState.entryId) {
+				// Check if the running entry matches our saved state
+				if (currentEntry.id.toString() === this.runningState.entryId) {
+					// Entry is still running, state is valid
+					console.log('Restored running state for entry:', currentEntry.id);
+					return;
+				}
+			}
+
+			if (currentEntry && !this.runningState.entryId) {
+				// There's a running entry in Toggl but we don't have it saved
+				// This might be from another device or session
+				// We could try to match it to a file, but for now just log it
+				console.log('Found running entry in Toggl not tracked locally:', currentEntry.id);
+			}
+
+			if (!currentEntry && this.runningState.entryId) {
+				// We have a saved state but no running entry in Toggl
+				// The entry was stopped externally, clear our state
+				console.log('Entry was stopped externally, clearing local state');
+				this.runningState = DEFAULT_RUNNING_STATE;
+				await this.saveRunningState();
+				this.refreshView();
+			}
+		} catch (error) {
+			console.error('Failed to restore running state:', error);
+		}
+	}
+
+	// Start periodic sync with Toggl
+	private startPeriodicSync(): void {
+		// Clear any existing interval
+		this.stopPeriodicSync();
+
+		// Only sync if there's a running entry
+		if (!this.runningState.entryId) return;
+
+		const intervalMs = this.settings.syncIntervalMinutes * 60 * 1000;
+
+		this.syncIntervalId = window.setInterval(() => {
+			this.syncWithToggl();
+		}, intervalMs);
+
+		// Register the interval so it's cleared on plugin unload
+		this.registerInterval(this.syncIntervalId);
+
+		console.log(`Started periodic sync every ${this.settings.syncIntervalMinutes} minutes`);
+	}
+
+	// Stop periodic sync
+	private stopPeriodicSync(): void {
+		if (this.syncIntervalId !== null) {
+			window.clearInterval(this.syncIntervalId);
+			this.syncIntervalId = null;
+		}
+	}
+
+	// Sync with Toggl API
+	private async syncWithToggl(): Promise<void> {
+		if (!this.api || !this.runningState.entryId) {
+			this.stopPeriodicSync();
+			return;
+		}
+
+		try {
+			const currentEntry = await this.api.getCurrentEntry();
+
+			if (!currentEntry) {
+				// Entry was stopped externally
+				console.log('Entry stopped externally during sync');
+				new Notice('Timer was stopped externally');
+
+				// Update frontmatter if file still exists
+				if (this.runningState.filePath && this.frontmatterManager) {
+					const file = this.app.vault.getAbstractFileByPath(
+						this.runningState.filePath
+					);
+					if (file instanceof TFile) {
+						await this.frontmatterManager.onStop(file);
+					}
+				}
+
+				// Clear state
+				this.runningState = DEFAULT_RUNNING_STATE;
+				await this.saveRunningState();
+				this.stopPeriodicSync();
+				this.refreshView();
+				return;
+			}
+
+			if (currentEntry.id.toString() !== this.runningState.entryId) {
+				// A different entry is running
+				console.log('Different entry running, clearing local state');
+				new Notice('A different timer is running in Toggl');
+
+				this.runningState = DEFAULT_RUNNING_STATE;
+				await this.saveRunningState();
+				this.stopPeriodicSync();
+				this.refreshView();
+			}
+		} catch (error) {
+			console.error('Sync failed:', error);
+			// Don't stop syncing on error, just log it
 		}
 	}
 }
