@@ -184,7 +184,7 @@ export default class TogglNoteTimerPlugin extends Plugin {
 	}
 
 	// Start timer for a file
-	async startTimer(file: TFile, projectId: number): Promise<void> {
+	async startTimer(file: TFile, projectId?: number): Promise<void> {
 		if (!this.api || !this.entryTitleGenerator || !this.frontmatterManager) {
 			new Notice('Plugin not properly initialized');
 			return;
@@ -204,14 +204,14 @@ export default class TogglNoteTimerPlugin extends Plugin {
 			// Update running state
 			this.runningState = {
 				filePath: file.path,
-				projectId: projectId.toString(),
+				projectId: projectId ? projectId.toString() : null,
 				startTime: entry.start,
 				entryId: entry.id.toString(),
 			};
 			await this.saveRunningState();
 
 			// Update frontmatter
-			await this.frontmatterManager.onStart(file, projectId);
+			await this.frontmatterManager.onStart(file);
 
 			// Start periodic sync
 			this.startPeriodicSync();
@@ -288,24 +288,27 @@ export default class TogglNoteTimerPlugin extends Plugin {
 				parseInt(this.runningState.entryId)
 			);
 
-			// Calculate duration and update frontmatter if file still exists
-			if (filePath && projectId) {
+			// Update frontmatter if file still exists
+			if (filePath) {
 				const file = this.app.vault.getAbstractFileByPath(filePath);
 				if (file instanceof TFile) {
-					// Generate title for duration calculation
-					const title =
-						await this.entryTitleGenerator?.generateTitle(file);
-					if (title) {
-						// Calculate total duration
-						const duration = await this.api.calculateDuration(
-							parseInt(projectId),
-							title,
-							this.settings.durationPeriodDays
-						);
+					let duration = 0;
 
-						// Update frontmatter with duration
-						await this.frontmatterManager.onEnd(file, duration);
+					// Calculate duration only if projectId is available
+					if (projectId) {
+						const title =
+							await this.entryTitleGenerator?.generateTitle(file);
+						if (title) {
+							duration = await this.api.calculateDuration(
+								parseInt(projectId),
+								title,
+								this.settings.durationPeriodDays
+							);
+						}
 					}
+
+					// Update frontmatter with duration (0 if no project)
+					await this.frontmatterManager.onEnd(file, duration);
 				}
 			}
 

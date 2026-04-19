@@ -105,15 +105,15 @@ export class TogglNoteTimerView extends ItemView {
 		});
 
 		// Current file display
-		const fileSection = this.rootEl.createDiv({ cls: 'setting-item' });
-		fileSection.createEl('div', { text: 'Current File', cls: 'setting-item-name' });
-		this.fileNameEl = fileSection.createDiv({ cls: 'setting-item-description' });
+		const fileSection = this.rootEl.createDiv({ cls: 'toggl-info-item' });
+		fileSection.createEl('span', { text: 'File: ', cls: 'toggl-info-label' });
+		this.fileNameEl = fileSection.createEl('span', { cls: 'toggl-info-value' });
 
 		// Parent project display
 		if (this.plugin.settings.parentProjectEnabled) {
-			const parentSection = this.rootEl.createDiv({ cls: 'setting-item' });
-			parentSection.createEl('div', { text: 'Parent Project', cls: 'setting-item-name' });
-			this.parentProjectEl = parentSection.createDiv({ cls: 'setting-item-description' });
+			const parentSection = this.rootEl.createDiv({ cls: 'toggl-info-item' });
+			parentSection.createEl('span', { text: 'Parent: ', cls: 'toggl-info-label' });
+			this.parentProjectEl = parentSection.createEl('span', { cls: 'toggl-info-value' });
 		}
 
 		// Warning area
@@ -178,9 +178,9 @@ export class TogglNoteTimerView extends ItemView {
 
 		if (this.fileNameEl) {
 			if (activeFile && activeFile.extension === 'md') {
-				this.fileNameEl.setText(`📄 ${activeFile.basename}`);
+				this.fileNameEl.setText(activeFile.basename);
 			} else {
-				this.fileNameEl.setText('⚠️ No markdown file selected');
+				this.fileNameEl.setText('No markdown file selected');
 			}
 		}
 
@@ -188,7 +188,7 @@ export class TogglNoteTimerView extends ItemView {
 		if (this.parentProjectEl && activeFile && this.plugin.frontmatterManager) {
 			const parentProject = await this.plugin.frontmatterManager.getParentProject(activeFile);
 			if (parentProject) {
-				this.parentProjectEl.setText(`📁 ${parentProject}`);
+				this.parentProjectEl.setText(parentProject);
 			} else {
 				this.parentProjectEl.setText('(not set)');
 			}
@@ -232,17 +232,15 @@ export class TogglNoteTimerView extends ItemView {
 
 		const activeFile = this.app.workspace.getActiveFile();
 		const canStart = this.canStartTimer(activeFile);
-		const hasProject = this.selectedProjectId !== '';
 
-		this.startButton.disabled = !canStart.allowed || !hasProject;
+		this.startButton.disabled = !canStart.allowed;
 	}
 
 	private async handleStart(): Promise<void> {
 		const activeFile = this.app.workspace.getActiveFile();
 		if (!activeFile) return;
 
-		const projectId = parseInt(this.selectedProjectId);
-		if (!projectId) return;
+		const projectId = this.selectedProjectId ? parseInt(this.selectedProjectId) : undefined;
 
 		try {
 			await this.plugin.startTimer(activeFile, projectId);

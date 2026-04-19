@@ -15,11 +15,8 @@ export class FrontmatterManager {
 	}
 
 	// Update frontmatter when timer starts
-	async onStart(file: TFile, projectId: number): Promise<void> {
+	async onStart(file: TFile): Promise<void> {
 		await this.app.fileManager.processFrontMatter(file, (frontmatter) => {
-			// Set toggl_project_id
-			frontmatter['toggl_project_id'] = projectId.toString();
-
 			// Set status if enabled
 			if (this.settings.statusEnabled) {
 				frontmatter[this.settings.statusKey] = this.settings.statusValueStart;
@@ -99,13 +96,16 @@ export class FrontmatterManager {
 
 			// If it looks like a wikilink [[...]], extract the content
 			const linkMatch = trimmed.match(/^\[\[([^\]]+)\]\]$/);
-			if (linkMatch) {
+			if (linkMatch && linkMatch[1]) {
 				const linkContent = linkMatch[1];
 				if (!linkContent.trim()) {
 					return null;
 				}
 				// Remove header references (#) and display text (|)
-				const linkPath = linkContent.split('#')[0].split('|')[0].trim();
+				const linkPath = linkContent.split('#')[0]?.split('|')[0]?.trim();
+				if (!linkPath) {
+					return null;
+				}
 				// Get the filename from path
 				const parts = linkPath.split('/');
 				return parts[parts.length - 1] || null;
