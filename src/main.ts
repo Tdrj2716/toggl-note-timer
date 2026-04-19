@@ -324,9 +324,9 @@ export default class TogglNoteTimerPlugin extends Plugin {
 	}
 
 	// Refresh view
-	refreshView(): void {
+	async refreshView(): Promise<void> {
 		if (this.view) {
-			this.view.refresh();
+			await this.view.refresh();
 		}
 	}
 
@@ -360,7 +360,7 @@ export default class TogglNoteTimerPlugin extends Plugin {
 				console.log('Entry was stopped externally, clearing local state');
 				this.runningState = DEFAULT_RUNNING_STATE;
 				await this.saveRunningState();
-				this.refreshView();
+				await this.refreshView();
 			}
 		} catch (error) {
 			console.error('Failed to restore running state:', error);
@@ -424,7 +424,7 @@ export default class TogglNoteTimerPlugin extends Plugin {
 				this.runningState = DEFAULT_RUNNING_STATE;
 				await this.saveRunningState();
 				this.stopPeriodicSync();
-				this.refreshView();
+				await this.refreshView();
 				return;
 			}
 
@@ -436,7 +436,7 @@ export default class TogglNoteTimerPlugin extends Plugin {
 				this.runningState = DEFAULT_RUNNING_STATE;
 				await this.saveRunningState();
 				this.stopPeriodicSync();
-				this.refreshView();
+				await this.refreshView();
 			}
 		} catch (error) {
 			console.error('Sync failed:', error);

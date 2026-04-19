@@ -11,6 +11,7 @@ export class TogglNoteTimerView extends ItemView {
 	private rootEl: HTMLElement | null = null;
 	private projectDropdown: DropdownComponent | null = null;
 	private fileNameEl: HTMLElement | null = null;
+	private parentProjectEl: HTMLElement | null = null;
 	private warningEl: HTMLElement | null = null;
 	private timerDisplayEl: HTMLElement | null = null;
 	private startButton: HTMLButtonElement | null = null;
@@ -45,20 +46,20 @@ export class TogglNoteTimerView extends ItemView {
 
 		// Register for active file changes
 		this.registerEvent(
-			this.app.workspace.on('active-leaf-change', () => {
-				this.updateCurrentFile();
+			this.app.workspace.on('active-leaf-change', async () => {
+				await this.updateCurrentFile();
 			})
 		);
 
 		// Initial render
-		this.render();
+		await this.render();
 	}
 
 	async onClose(): Promise<void> {
 		this.stopTimerDisplay();
 	}
 
-	private render(): void {
+	private async render(): Promise<void> {
 		if (!this.rootEl) return;
 		this.rootEl.empty();
 
@@ -67,11 +68,11 @@ export class TogglNoteTimerView extends ItemView {
 		if (isRunning) {
 			this.renderRunningState();
 		} else {
-			this.renderIdleState();
+			await this.renderIdleState();
 		}
 	}
 
-	private renderIdleState(): void {
+	private async renderIdleState(): Promise<void> {
 		if (!this.rootEl) return;
 		// Header
 		this.rootEl.createEl('h4', { text: 'Toggl Note Timer' });
@@ -97,6 +98,13 @@ export class TogglNoteTimerView extends ItemView {
 		fileSection.createEl('div', { text: 'Current File', cls: 'setting-item-name' });
 		this.fileNameEl = fileSection.createDiv({ cls: 'setting-item-description' });
 
+		// Parent project display
+		if (this.plugin.settings.parentProjectEnabled) {
+			const parentSection = this.rootEl.createDiv({ cls: 'setting-item' });
+			parentSection.createEl('div', { text: 'Parent Project', cls: 'setting-item-name' });
+			this.parentProjectEl = parentSection.createDiv({ cls: 'setting-item-description' });
+		}
+
 		// Warning area
 		this.warningEl = this.rootEl.createDiv({ cls: 'toggl-warning' });
 
@@ -109,7 +117,7 @@ export class TogglNoteTimerView extends ItemView {
 		this.startButton.addEventListener('click', () => this.handleStart());
 
 		// Update current file display
-		this.updateCurrentFile();
+		await this.updateCurrentFile();
 	}
 
 	private renderRunningState(): void {
@@ -153,7 +161,7 @@ export class TogglNoteTimerView extends ItemView {
 		this.endButton.addEventListener('click', () => this.handleEnd());
 	}
 
-	private updateCurrentFile(): void {
+	private async updateCurrentFile(): Promise<void> {
 		const activeFile = this.app.workspace.getActiveFile();
 		const canStart = this.canStartTimer(activeFile);
 
@@ -165,11 +173,21 @@ export class TogglNoteTimerView extends ItemView {
 			}
 		}
 
+		// Update parent project display
+		if (this.parentProjectEl && activeFile && this.plugin.frontmatterManager) {
+			const parentProject = await this.plugin.frontmatterManager.getParentProject(activeFile);
+			if (parentProject) {
+				this.parentProjectEl.setText(`📁 ${parentProject}`);
+			} else {
+				this.parentProjectEl.setText('(not set)');
+			}
+		}
+
 		if (this.warningEl) {
 			this.warningEl.empty();
 			if (!canStart.allowed && canStart.reason) {
 				this.warningEl.createEl('div', {
-					text: canStart.reason,
+					text: `⚠️ ${canStart.reason}`,
 					cls: 'toggl-warning-message',
 				});
 			}
@@ -181,7 +199,7 @@ export class TogglNoteTimerView extends ItemView {
 	private canStartTimer(file: TFile | null): { allowed: boolean; reason?: string } {
 		// Check if file is selected and is markdown
 		if (!file || file.extension !== 'md') {
-			return { allowed: false, reason: 'Please select a markdown file.' };
+			return { allowed: false, reason: 'Please select a markdown file to track time.' };
 		}
 
 		// Check folder restriction
@@ -190,7 +208,7 @@ export class TogglNoteTimerView extends ItemView {
 			if (targetFolder && !file.path.startsWith(targetFolder)) {
 				return {
 					allowed: false,
-					reason: 'Please select a file from the managed folder.',
+					reason: `This file cannot be tracked due to folder restriction settings. Only files in "${targetFolder}" can be tracked.`,
 				};
 			}
 		}
@@ -217,7 +235,7 @@ export class TogglNoteTimerView extends ItemView {
 
 		try {
 			await this.plugin.startTimer(activeFile, projectId);
-			this.render();
+			await this.render();
 		} catch (error) {
 			console.error('Failed to start timer:', error);
 		}
@@ -227,7 +245,7 @@ export class TogglNoteTimerView extends ItemView {
 		try {
 			await this.plugin.stopTimer();
 			this.stopTimerDisplay();
-			this.render();
+			await this.render();
 		} catch (error) {
 			console.error('Failed to stop timer:', error);
 		}
@@ -237,7 +255,7 @@ export class TogglNoteTimerView extends ItemView {
 		try {
 			await this.plugin.endTimer();
 			this.stopTimerDisplay();
-			this.render();
+			await this.render();
 		} catch (error) {
 			console.error('Failed to end timer:', error);
 		}
@@ -277,7 +295,7 @@ export class TogglNoteTimerView extends ItemView {
 	}
 
 	// Public method to refresh the view
-	public refresh(): void {
-		this.render();
+	public async refresh(): Promise<void> {
+		await this.render();
 	}
 }
