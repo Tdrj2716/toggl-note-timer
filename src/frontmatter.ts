@@ -56,24 +56,73 @@ export class FrontmatterManager {
 			return null;
 		}
 
-		const cache = this.app.metadataCache.getFileCache(file);
-		if (!cache?.frontmatter) {
+		const key = this.settings.parentProjectKey;
+
+		// Use processFrontMatter to get the raw YAML value directly
+		// This is more reliable than metadataCache for complex values
+		return new Promise((resolve) => {
+			this.app.fileManager.processFrontMatter(file, (frontmatter) => {
+				const value = frontmatter[key];
+				const result = this.extractProjectName(value);
+				resolve(result);
+			});
+		});
+	}
+
+	// Extract project name from various frontmatter value formats
+	private extractProjectName(value: unknown): string | null {
+		// Handle null/undefined
+		if (value == null) {
 			return null;
 		}
 
-		const projectValue = cache.frontmatter[this.settings.parentProjectKey];
-		if (!projectValue) {
-			return null;
+		// Handle array values (e.g., projects: ["[[Project]]"] or projects: [Project])
+		if (Array.isArray(value)) {
+			if (value.length === 0) {
+				return null;
+			}
+			// Recursively process the first element
+			return this.extractProjectName(value[0]);
 		}
 
-		// Handle different value types
-		if (typeof projectValue === 'string') {
-			return this.parseProjectValue(projectValue);
+		// Handle string values
+		if (typeof value === 'string') {
+			const trimmed = value.trim();
+			if (!trimmed) {
+				return null;
+			}
+
+			// Check for empty wikilink [[]]
+			if (trimmed === '[[]]') {
+				return null;
+			}
+
+			// If it looks like a wikilink [[...]], extract the content
+			const linkMatch = trimmed.match(/^\[\[([^\]]+)\]\]$/);
+			if (linkMatch) {
+				const linkContent = linkMatch[1];
+				if (!linkContent.trim()) {
+					return null;
+				}
+				// Remove header references (#) and display text (|)
+				const linkPath = linkContent.split('#')[0].split('|')[0].trim();
+				// Get the filename from path
+				const parts = linkPath.split('/');
+				return parts[parts.length - 1] || null;
+			}
+
+			// If it contains multiple wikilinks, return null (ambiguous)
+			if (/\[\[([^\]]+)\]\].*\[\[([^\]]+)\]\]/.test(trimmed)) {
+				return null;
+			}
+
+			// Return plain text value (e.g., "dummy_project")
+			return trimmed;
 		}
 
-		// If it's an array, return null (multiple projects not supported)
-		if (Array.isArray(projectValue)) {
-			return null;
+		// Handle other types (number, boolean, etc.) - convert to string
+		if (typeof value === 'number' || typeof value === 'boolean') {
+			return String(value);
 		}
 
 		return null;
@@ -90,33 +139,4 @@ export class FrontmatterManager {
 		return projectId ? String(projectId) : null;
 	}
 
-	private parseProjectValue(value: string): string | null {
-		// Check if it contains multiple links (comma-separated)
-		const linkPattern = /\[\[([^\]]+)\]\]/g;
-		const matches = value.match(linkPattern);
-
-		if (matches && matches.length > 1) {
-			// Multiple links, return null
-			return null;
-		}
-
-		// Single link or plain string
-		const singleLinkMatch = value.match(/\[\[([^\]|#]+)(?:[|#][^\]]+)?\]\]/);
-		if (singleLinkMatch) {
-			// Extract filename from link (handle paths, aliases, headers)
-			const linkContent = singleLinkMatch[1];
-			// Remove any remaining path
-			if (linkContent) {
-				const parts = linkContent.split('/');
-				return parts[parts.length - 1] || null;
-			}
-		}
-
-		// Plain string (not a link)
-		if (!value.includes('[[')) {
-			return value.trim();
-		}
-
-		return null;
-	}
 }

@@ -51,6 +51,17 @@ export class TogglNoteTimerView extends ItemView {
 			})
 		);
 
+		// Register for metadata (frontmatter) changes
+		this.registerEvent(
+			this.app.metadataCache.on('changed', async (file) => {
+				// Only update if the changed file is the currently active file
+				const activeFile = this.app.workspace.getActiveFile();
+				if (activeFile && file.path === activeFile.path) {
+					await this.updateCurrentFile();
+				}
+			})
+		);
+
 		// Initial render
 		await this.render();
 	}
