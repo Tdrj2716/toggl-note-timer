@@ -15,10 +15,13 @@ node_modules/
 Thumbs.db
 
 # Claude Code
-.claude/
+.claude/settings.local.json
 
 # Debug
 *.log
+
+# Test coverage
+coverage/
 
 # Plugin data (contains API tokens)
 data.json
