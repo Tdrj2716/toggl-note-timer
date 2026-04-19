@@ -74,3 +74,15 @@ export const createMockFileCache = (
 		frontmatter: options as Record<string, unknown>,
 	};
 };
+
+// Helper to setup processFrontMatter mock for getParentProject tests
+export const setupProcessFrontMatterMock = (
+	mockApp: MockApp,
+	frontmatter: Record<string, unknown>
+) => {
+	mockApp.fileManager.processFrontMatter.mockImplementationOnce(
+		async (_file: unknown, callback: (fm: Record<string, unknown>) => void) => {
+			callback(frontmatter);
+		}
+	);
+};

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { FrontmatterManager } from '../../src/frontmatter';
-import { createMockApp, createMockTFile, createMockFileCache } from '../mocks/obsidian';
+import { createMockApp, createMockTFile, createMockFileCache, setupProcessFrontMatterMock } from '../mocks/obsidian';
 import { createDefaultSettings } from '../mocks/fixtures';
 import type { App, TFile } from 'obsidian';
 
@@ -14,137 +14,82 @@ describe('FrontmatterManager', () => {
 		manager = new FrontmatterManager(mockApp as unknown as App, settings);
 	});
 
-	describe('frontmatterLinks support (v1.4.0+)', () => {
-		it('should extract project name from frontmatterLinks', async () => {
+	describe('extractProjectName (tested via getParentProject)', () => {
+		// Note: The frontmatterLinks tests are no longer applicable since
+		// getParentProject now uses processFrontMatter directly which returns
+		// the raw YAML values, not parsed frontmatterLinks.
+		// These tests now verify the extractProjectName logic with raw values.
+
+		it('should extract project name from wikilink string', async () => {
 			const settings = createDefaultSettings({ parentProjectEnabled: true });
 			manager.updateSettings(settings);
 
 			const mockFile = createMockTFile();
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce(
-				createMockFileCache({
-					frontmatter: { project: '[[ProjectNote]]' },
-					frontmatterLinks: [
-						{
-							key: 'project',
-							link: 'ProjectNote',
-							original: '[[ProjectNote]]',
-						},
-					],
-				})
-			);
+			setupProcessFrontMatterMock(mockApp, { project: '[[ProjectNote]]' });
 
 			const result = await manager.getParentProject(mockFile as unknown as TFile);
 
 			expect(result).toBe('ProjectNote');
 		});
 
-		it('should extract filename from path in frontmatterLinks', async () => {
+		it('should extract filename from path in wikilink', async () => {
 			const settings = createDefaultSettings({ parentProjectEnabled: true });
 			manager.updateSettings(settings);
 
 			const mockFile = createMockTFile();
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce(
-				createMockFileCache({
-					frontmatter: { project: '[[folder/subfolder/ProjectNote]]' },
-					frontmatterLinks: [
-						{
-							key: 'project',
-							link: 'folder/subfolder/ProjectNote',
-							original: '[[folder/subfolder/ProjectNote]]',
-						},
-					],
-				})
-			);
+			setupProcessFrontMatterMock(mockApp, { project: '[[folder/subfolder/ProjectNote]]' });
 
 			const result = await manager.getParentProject(mockFile as unknown as TFile);
 
 			expect(result).toBe('ProjectNote');
 		});
 
-		it('should ignore header reference in frontmatterLinks', async () => {
+		it('should ignore header reference in wikilink', async () => {
 			const settings = createDefaultSettings({ parentProjectEnabled: true });
 			manager.updateSettings(settings);
 
 			const mockFile = createMockTFile();
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce(
-				createMockFileCache({
-					frontmatter: { project: '[[ProjectNote#Section]]' },
-					frontmatterLinks: [
-						{
-							key: 'project',
-							link: 'ProjectNote#Section',
-							original: '[[ProjectNote#Section]]',
-						},
-					],
-				})
-			);
+			setupProcessFrontMatterMock(mockApp, { project: '[[ProjectNote#Section]]' });
 
 			const result = await manager.getParentProject(mockFile as unknown as TFile);
 
 			expect(result).toBe('ProjectNote');
 		});
 
-		it('should use frontmatterLinks over frontmatter value', async () => {
+		it('should return plain string value', async () => {
 			const settings = createDefaultSettings({ parentProjectEnabled: true });
 			manager.updateSettings(settings);
 
 			const mockFile = createMockTFile();
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce(
-				createMockFileCache({
-					frontmatter: { project: '[[ProjectNote]]' },
-					frontmatterLinks: [
-						{
-							key: 'project',
-							link: 'RealProject',
-							original: '[[RealProject]]',
-						},
-					],
-				})
-			);
+			setupProcessFrontMatterMock(mockApp, { project: 'PlainProject' });
 
 			const result = await manager.getParentProject(mockFile as unknown as TFile);
 
-			// Should use frontmatterLinks data
-			expect(result).toBe('RealProject');
-		});
-
-		it('should ignore frontmatterLinks with different key', async () => {
-			const settings = createDefaultSettings({ parentProjectEnabled: true });
-			manager.updateSettings(settings);
-
-			const mockFile = createMockTFile();
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce(
-				createMockFileCache({
-					frontmatter: { project: 'PlainProject' },
-					frontmatterLinks: [
-						{
-							key: 'other_field',
-							link: 'OtherNote',
-							original: '[[OtherNote]]',
-						},
-					],
-				})
-			);
-
-			const result = await manager.getParentProject(mockFile as unknown as TFile);
-
-			// Should fall back to plain frontmatter value
 			expect(result).toBe('PlainProject');
+		});
+
+		it('should extract first element from array', async () => {
+			const settings = createDefaultSettings({ parentProjectEnabled: true });
+			manager.updateSettings(settings);
+
+			const mockFile = createMockTFile();
+			setupProcessFrontMatterMock(mockApp, { project: ['[[FirstProject]]', '[[SecondProject]]'] });
+
+			const result = await manager.getParentProject(mockFile as unknown as TFile);
+
+			expect(result).toBe('FirstProject');
 		});
 	});
 
 	describe('parseProjectValue', () => {
 		// Note: parseProjectValue is private, so we test it through getParentProject
-		// We need to enable parentProjectEnabled and set up the mock cache
 
 		it('should return plain string as-is', async () => {
 			const settings = createDefaultSettings({ parentProjectEnabled: true });
 			manager.updateSettings(settings);
 
 			const mockFile = createMockTFile();
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce(
-				createMockFileCache({ project: 'Plain Project Name' })
-			);
+			setupProcessFrontMatterMock(mockApp, { project: 'Plain Project Name' });
 
 			const result = await manager.getParentProject(mockFile as unknown as TFile);
 
@@ -156,9 +101,7 @@ describe('FrontmatterManager', () => {
 			manager.updateSettings(settings);
 
 			const mockFile = createMockTFile();
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce(
-				createMockFileCache({ project: '[[ProjectNote]]' })
-			);
+			setupProcessFrontMatterMock(mockApp, { project: '[[ProjectNote]]' });
 
 			const result = await manager.getParentProject(mockFile as unknown as TFile);
 
@@ -170,9 +113,7 @@ describe('FrontmatterManager', () => {
 			manager.updateSettings(settings);
 
 			const mockFile = createMockTFile();
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce(
-				createMockFileCache({ project: '[[folder/subfolder/ProjectNote]]' })
-			);
+			setupProcessFrontMatterMock(mockApp, { project: '[[folder/subfolder/ProjectNote]]' });
 
 			const result = await manager.getParentProject(mockFile as unknown as TFile);
 
@@ -184,9 +125,7 @@ describe('FrontmatterManager', () => {
 			manager.updateSettings(settings);
 
 			const mockFile = createMockTFile();
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce(
-				createMockFileCache({ project: '[[ProjectNote|Display Name]]' })
-			);
+			setupProcessFrontMatterMock(mockApp, { project: '[[ProjectNote|Display Name]]' });
 
 			const result = await manager.getParentProject(mockFile as unknown as TFile);
 
@@ -198,9 +137,7 @@ describe('FrontmatterManager', () => {
 			manager.updateSettings(settings);
 
 			const mockFile = createMockTFile();
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce(
-				createMockFileCache({ project: '[[ProjectNote#Section]]' })
-			);
+			setupProcessFrontMatterMock(mockApp, { project: '[[ProjectNote#Section]]' });
 
 			const result = await manager.getParentProject(mockFile as unknown as TFile);
 
@@ -212,9 +149,7 @@ describe('FrontmatterManager', () => {
 			manager.updateSettings(settings);
 
 			const mockFile = createMockTFile();
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce(
-				createMockFileCache({ project: '[[Project1]], [[Project2]]' })
-			);
+			setupProcessFrontMatterMock(mockApp, { project: '[[Project1]], [[Project2]]' });
 
 			const result = await manager.getParentProject(mockFile as unknown as TFile);
 
@@ -226,9 +161,7 @@ describe('FrontmatterManager', () => {
 			manager.updateSettings(settings);
 
 			const mockFile = createMockTFile();
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce(
-				createMockFileCache({ project: '[[folder/ProjectNote#Section|Alias]]' })
-			);
+			setupProcessFrontMatterMock(mockApp, { project: '[[folder/ProjectNote#Section|Alias]]' });
 
 			const result = await manager.getParentProject(mockFile as unknown as TFile);
 
@@ -240,9 +173,7 @@ describe('FrontmatterManager', () => {
 			manager.updateSettings(settings);
 
 			const mockFile = createMockTFile();
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce(
-				createMockFileCache({ project: '[[]]' })
-			);
+			setupProcessFrontMatterMock(mockApp, { project: '[[]]' });
 
 			const result = await manager.getParentProject(mockFile as unknown as TFile);
 
@@ -254,9 +185,7 @@ describe('FrontmatterManager', () => {
 			manager.updateSettings(settings);
 
 			const mockFile = createMockTFile();
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce(
-				createMockFileCache({ project: '  Project Name  ' })
-			);
+			setupProcessFrontMatterMock(mockApp, { project: '  Project Name  ' });
 
 			const result = await manager.getParentProject(mockFile as unknown as TFile);
 
@@ -270,9 +199,7 @@ describe('FrontmatterManager', () => {
 			manager.updateSettings(settings);
 
 			const mockFile = createMockTFile();
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce(
-				createMockFileCache({ project: 'Test Project' })
-			);
+			// No need to setup mock since it returns early
 
 			const result = await manager.getParentProject(mockFile as unknown as TFile);
 
@@ -284,7 +211,7 @@ describe('FrontmatterManager', () => {
 			manager.updateSettings(settings);
 
 			const mockFile = createMockTFile();
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce(null);
+			setupProcessFrontMatterMock(mockApp, {});
 
 			const result = await manager.getParentProject(mockFile as unknown as TFile);
 
@@ -296,27 +223,24 @@ describe('FrontmatterManager', () => {
 			manager.updateSettings(settings);
 
 			const mockFile = createMockTFile();
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce(
-				createMockFileCache({ other_key: 'value' })
-			);
+			setupProcessFrontMatterMock(mockApp, { other_key: 'value' });
 
 			const result = await manager.getParentProject(mockFile as unknown as TFile);
 
 			expect(result).toBeNull();
 		});
 
-		it('should return null for array values', async () => {
+		it('should return first element for array values', async () => {
 			const settings = createDefaultSettings({ parentProjectEnabled: true });
 			manager.updateSettings(settings);
 
 			const mockFile = createMockTFile();
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce(
-				createMockFileCache({ project: ['Project1', 'Project2'] })
-			);
+			setupProcessFrontMatterMock(mockApp, { project: ['Project1', 'Project2'] });
 
 			const result = await manager.getParentProject(mockFile as unknown as TFile);
 
-			expect(result).toBeNull();
+			// extractProjectName now returns the first element of arrays
+			expect(result).toBe('Project1');
 		});
 
 		it('should use custom parentProjectKey', async () => {
@@ -327,9 +251,7 @@ describe('FrontmatterManager', () => {
 			manager.updateSettings(settings);
 
 			const mockFile = createMockTFile();
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce(
-				createMockFileCache({ custom_project: 'Custom Project' })
-			);
+			setupProcessFrontMatterMock(mockApp, { custom_project: 'Custom Project' });
 
 			const result = await manager.getParentProject(mockFile as unknown as TFile);
 
@@ -661,9 +583,7 @@ describe('FrontmatterManager', () => {
 			manager.updateSettings(newSettings);
 
 			const mockFile = createMockTFile();
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce(
-				createMockFileCache({ new_key: 'New Project' })
-			);
+			setupProcessFrontMatterMock(mockApp, { new_key: 'New Project' });
 
 			const result = await manager.getParentProject(mockFile as unknown as TFile);
 
@@ -677,9 +597,7 @@ describe('FrontmatterManager', () => {
 			manager.updateSettings(settings);
 
 			const mockFile = createMockTFile();
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce(
-				createMockFileCache({})
-			);
+			setupProcessFrontMatterMock(mockApp, {});
 
 			const result = await manager.getParentProject(mockFile as unknown as TFile);
 
@@ -691,9 +609,7 @@ describe('FrontmatterManager', () => {
 			manager.updateSettings(settings);
 
 			const mockFile = createMockTFile();
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce(
-				createMockFileCache({ project: 'Project & Co. (2024)' })
-			);
+			setupProcessFrontMatterMock(mockApp, { project: 'Project & Co. (2024)' });
 
 			const result = await manager.getParentProject(mockFile as unknown as TFile);
 
@@ -705,9 +621,7 @@ describe('FrontmatterManager', () => {
 			manager.updateSettings(settings);
 
 			const mockFile = createMockTFile();
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce(
-				createMockFileCache({ project: 'プロジェクト名' })
-			);
+			setupProcessFrontMatterMock(mockApp, { project: 'プロジェクト名' });
 
 			const result = await manager.getParentProject(mockFile as unknown as TFile);
 

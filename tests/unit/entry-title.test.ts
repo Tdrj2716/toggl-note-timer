@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { EntryTitleGenerator } from '../../src/entry-title';
 import { FrontmatterManager } from '../../src/frontmatter';
-import { createMockApp, createMockTFile } from '../mocks/obsidian';
+import { createMockApp, createMockTFile, setupProcessFrontMatterMock } from '../mocks/obsidian';
 import { createDefaultSettings } from '../mocks/fixtures';
 import type { App, TFile } from 'obsidian';
 
@@ -27,9 +27,7 @@ describe('EntryTitleGenerator', () => {
 			generator.updateSettings(settings);
 
 			const mockFile = createMockTFile({ basename: 'TaskNote' });
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce({
-				frontmatter: { project: 'Project' },
-			});
+			setupProcessFrontMatterMock(mockApp, { project: 'Project' });
 
 			const result = await generator.generateTitle(mockFile as unknown as TFile);
 
@@ -45,9 +43,7 @@ describe('EntryTitleGenerator', () => {
 			generator.updateSettings(settings);
 
 			const mockFile = createMockTFile({ basename: 'TaskNote' });
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce({
-				frontmatter: { project: 'Project' },
-			});
+			setupProcessFrontMatterMock(mockApp, { project: 'Project' });
 
 			const result = await generator.generateTitle(mockFile as unknown as TFile);
 
@@ -63,9 +59,7 @@ describe('EntryTitleGenerator', () => {
 			generator.updateSettings(settings);
 
 			const mockFile = createMockTFile({ basename: 'TaskNote' });
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce({
-				frontmatter: { project: 'Project' },
-			});
+			setupProcessFrontMatterMock(mockApp, { project: 'Project' });
 
 			const result = await generator.generateTitle(mockFile as unknown as TFile);
 
@@ -82,9 +76,7 @@ describe('EntryTitleGenerator', () => {
 			generator.updateSettings(settings);
 
 			const mockFile = createMockTFile({ basename: 'TaskNote' });
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce({
-				frontmatter: { project: 'Project' },
-			});
+			setupProcessFrontMatterMock(mockApp, { project: 'Project' });
 
 			const result = await generator.generateTitle(mockFile as unknown as TFile);
 
@@ -100,9 +92,7 @@ describe('EntryTitleGenerator', () => {
 			generator.updateSettings(settings);
 
 			const mockFile = createMockTFile({ basename: 'TaskNote' });
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce({
-				frontmatter: { project: 'Project' },
-			});
+			setupProcessFrontMatterMock(mockApp, { project: 'Project' });
 
 			const result = await generator.generateTitle(mockFile as unknown as TFile);
 
@@ -133,7 +123,7 @@ describe('EntryTitleGenerator', () => {
 			generator.updateSettings(settings);
 
 			const mockFile = createMockTFile({ basename: 'MyTask' });
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce(null);
+			setupProcessFrontMatterMock(mockApp, {});
 
 			const result = await generator.generateTitle(mockFile as unknown as TFile);
 
@@ -149,9 +139,7 @@ describe('EntryTitleGenerator', () => {
 			generator.updateSettings(settings);
 
 			const mockFile = createMockTFile({ basename: 'SubTask' });
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce({
-				frontmatter: { project: 'MainProject' },
-			});
+			setupProcessFrontMatterMock(mockApp, { project: 'MainProject' });
 
 			const result = await generator.generateTitle(mockFile as unknown as TFile);
 
@@ -167,9 +155,7 @@ describe('EntryTitleGenerator', () => {
 			generator.updateSettings(settings);
 
 			const mockFile = createMockTFile({ basename: 'SubTask' });
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce({
-				frontmatter: { project: '[[ParentProject]]' },
-			});
+			setupProcessFrontMatterMock(mockApp, { project: '[[ParentProject]]' });
 
 			const result = await generator.generateTitle(mockFile as unknown as TFile);
 
@@ -186,9 +172,7 @@ describe('EntryTitleGenerator', () => {
 			generator.updateSettings(settings);
 
 			const mockFile = createMockTFile({ basename: 'Task' });
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce({
-				frontmatter: { parent: 'CustomParent' },
-			});
+			setupProcessFrontMatterMock(mockApp, { parent: 'CustomParent' });
 
 			const result = await generator.generateTitle(mockFile as unknown as TFile);
 
@@ -200,9 +184,6 @@ describe('EntryTitleGenerator', () => {
 		it('should update generator settings', async () => {
 			// Initially with default settings
 			let mockFile = createMockTFile({ basename: 'Task' });
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce({
-				frontmatter: { project: 'Project' },
-			});
 
 			let result = await generator.generateTitle(mockFile as unknown as TFile);
 			expect(result).toBe('Task'); // parentProjectEnabled is false by default
@@ -216,9 +197,7 @@ describe('EntryTitleGenerator', () => {
 			generator.updateSettings(newSettings);
 
 			mockFile = createMockTFile({ basename: 'Task' });
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce({
-				frontmatter: { project: 'Project' },
-			});
+			setupProcessFrontMatterMock(mockApp, { project: 'Project' });
 
 			result = await generator.generateTitle(mockFile as unknown as TFile);
 			expect(result).toBe('Project Task');
@@ -235,9 +214,7 @@ describe('EntryTitleGenerator', () => {
 			generator.updateSettings(settings);
 
 			const mockFile = createMockTFile({ basename: '' });
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce({
-				frontmatter: { project: 'Project' },
-			});
+			setupProcessFrontMatterMock(mockApp, { project: 'Project' });
 
 			const result = await generator.generateTitle(mockFile as unknown as TFile);
 
@@ -266,9 +243,7 @@ describe('EntryTitleGenerator', () => {
 			generator.updateSettings(settings);
 
 			const mockFile = createMockTFile({ basename: 'タスク' });
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce({
-				frontmatter: { project: 'プロジェクト' },
-			});
+			setupProcessFrontMatterMock(mockApp, { project: 'プロジェクト' });
 
 			const result = await generator.generateTitle(mockFile as unknown as TFile);
 
@@ -285,9 +260,7 @@ describe('EntryTitleGenerator', () => {
 			generator.updateSettings(settings);
 
 			const mockFile = createMockTFile({ basename: 'Task' });
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce({
-				frontmatter: { project: 'Project' },
-			});
+			setupProcessFrontMatterMock(mockApp, { project: 'Project' });
 
 			const result = await generator.generateTitle(mockFile as unknown as TFile);
 
@@ -304,9 +277,7 @@ describe('EntryTitleGenerator', () => {
 			generator.updateSettings(settings);
 
 			const mockFile = createMockTFile({ basename: 'Task' });
-			mockApp.metadataCache.getFileCache.mockReturnValueOnce({
-				frontmatter: { project: 'Project' },
-			});
+			setupProcessFrontMatterMock(mockApp, { project: 'Project' });
 
 			const result = await generator.generateTitle(mockFile as unknown as TFile);
 

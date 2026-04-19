@@ -3,7 +3,7 @@ import { requestUrl, Notice } from 'obsidian';
 import { TogglApi, TogglApiError } from '../../src/toggl-api';
 import { FrontmatterManager } from '../../src/frontmatter';
 import { EntryTitleGenerator } from '../../src/entry-title';
-import { createMockApp, createMockTFile, createMockFileCache } from '../mocks/obsidian';
+import { createMockApp, createMockTFile, createMockFileCache, setupProcessFrontMatterMock } from '../mocks/obsidian';
 import {
 	createDefaultSettings,
 	createMockTimeEntry,
@@ -40,7 +40,7 @@ class MockTimerController {
 		};
 	}
 
-	async startTimer(file: TFile, projectId: number): Promise<void> {
+	async startTimer(file: TFile, projectId?: number): Promise<void> {
 		const title = await this.entryTitleGenerator.generateTitle(file);
 
 		const entry = await this.api.startEntry(
@@ -51,12 +51,12 @@ class MockTimerController {
 
 		this.runningState = {
 			filePath: file.path,
-			projectId: projectId.toString(),
+			projectId: projectId ? projectId.toString() : null,
 			startTime: entry.start,
 			entryId: entry.id.toString(),
 		};
 
-		await this.frontmatterManager.onStart(file, projectId);
+		await this.frontmatterManager.onStart(file);
 	}
 
 	async stopTimer(): Promise<void> {
@@ -189,8 +189,7 @@ describe('Timer Lifecycle Integration', () => {
 			expect(controller.runningState.filePath).toBe('projects/task.md');
 			expect(controller.runningState.projectId).toBe('67890');
 
-			// Verify frontmatter was updated
-			expect(capturedFrontmatter['toggl_project_id']).toBe('67890');
+			// Verify frontmatter was updated (only status, no toggl_project_id)
 			expect(capturedFrontmatter['status']).toBe('in progress');
 		});
 
@@ -242,10 +241,9 @@ describe('Timer Lifecycle Integration', () => {
 				basename: 'SubTask',
 			});
 
-			controller.mockApp.metadataCache.getFileCache.mockReturnValueOnce({
-				frontmatter: { project: 'MainProject' },
-			});
-
+			// First call for getParentProject (via generateTitle)
+			setupProcessFrontMatterMock(controller.mockApp, { project: 'MainProject' });
+			// Second call for onStart
 			controller.mockApp.fileManager.processFrontMatter.mockImplementationOnce(
 				async (_file: TFile, callback: (fm: Record<string, unknown>) => void) => {
 					callback({});
@@ -473,7 +471,6 @@ describe('Timer Lifecycle Integration', () => {
 			mockRequestUrl.mockResolvedValueOnce(createMockApiResponse(mockEntry));
 
 			const mockFile = createMockTFile();
-			controller.mockApp.metadataCache.getFileCache.mockReturnValueOnce(null);
 
 			controller.mockApp.fileManager.processFrontMatter.mockImplementationOnce(
 				async (_file: TFile, callback: (fm: Record<string, unknown>) => void) => {
@@ -500,10 +497,10 @@ describe('Timer Lifecycle Integration', () => {
 			mockRequestUrl.mockResolvedValueOnce(createMockApiResponse(mockEntry));
 
 			const mockFile = createMockTFile({ basename: 'Task #1' });
-			controller.mockApp.metadataCache.getFileCache.mockReturnValueOnce({
-				frontmatter: { project: 'Project & Co. (2024)' },
-			});
 
+			// First call for getParentProject (via generateTitle)
+			setupProcessFrontMatterMock(controller.mockApp, { project: 'Project & Co. (2024)' });
+			// Second call for onStart
 			controller.mockApp.fileManager.processFrontMatter.mockImplementationOnce(
 				async (_file: TFile, callback: (fm: Record<string, unknown>) => void) => {
 					callback({});
