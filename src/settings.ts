@@ -16,14 +16,12 @@ export class TogglNoteTimerSettingTab extends PluginSettingTab {
 		const { containerEl } = this;
 		containerEl.empty();
 
-		containerEl.createEl('h2', { text: 'Toggl Note Timer Settings' });
-
 		// ===== Toggl API Settings =====
 		containerEl.createEl('h3', { text: 'Toggl API Settings' });
 
 		new Setting(containerEl)
 			.setName('API Token')
-			.setDesc('Your Toggl Track API token. Find it at Profile Settings > API Token.')
+			.setDesc('Your Toggl Track API token. Find it at Profile Settings > API Token on Toggl.')
 			.addText((text) =>
 				text
 					.setPlaceholder('Enter your API token')
@@ -191,10 +189,10 @@ export class TogglNoteTimerSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName('Sync interval')
-			.setDesc('How often to sync with Toggl API (in minutes). Minimum 3 minutes.')
+			.setDesc('How often to sync with Toggl API (in minutes). Default is 3 minutes, per the free plan\'s access limits.')
 			.addSlider((slider) =>
 				slider
-					.setLimits(3, 15, 1)
+					.setLimits(1, 15, 1)
 					.setValue(this.plugin.settings.syncIntervalMinutes)
 					.setDynamicTooltip()
 					.onChange(async (value) => {
@@ -235,7 +233,7 @@ export class TogglNoteTimerSettingTab extends PluginSettingTab {
 
 			new Setting(containerEl)
 				.setName('Start value')
-				.setDesc('Status value when timer starts.')
+				.setDesc('Status value when timer starts (running).')
 				.addText((text) =>
 					text
 						.setPlaceholder('in progress')
