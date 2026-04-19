@@ -14,6 +14,125 @@ describe('FrontmatterManager', () => {
 		manager = new FrontmatterManager(mockApp as unknown as App, settings);
 	});
 
+	describe('frontmatterLinks support (v1.4.0+)', () => {
+		it('should extract project name from frontmatterLinks', async () => {
+			const settings = createDefaultSettings({ parentProjectEnabled: true });
+			manager.updateSettings(settings);
+
+			const mockFile = createMockTFile();
+			mockApp.metadataCache.getFileCache.mockReturnValueOnce(
+				createMockFileCache({
+					frontmatter: { project: '[[ProjectNote]]' },
+					frontmatterLinks: [
+						{
+							key: 'project',
+							link: 'ProjectNote',
+							original: '[[ProjectNote]]',
+						},
+					],
+				})
+			);
+
+			const result = await manager.getParentProject(mockFile as unknown as TFile);
+
+			expect(result).toBe('ProjectNote');
+		});
+
+		it('should extract filename from path in frontmatterLinks', async () => {
+			const settings = createDefaultSettings({ parentProjectEnabled: true });
+			manager.updateSettings(settings);
+
+			const mockFile = createMockTFile();
+			mockApp.metadataCache.getFileCache.mockReturnValueOnce(
+				createMockFileCache({
+					frontmatter: { project: '[[folder/subfolder/ProjectNote]]' },
+					frontmatterLinks: [
+						{
+							key: 'project',
+							link: 'folder/subfolder/ProjectNote',
+							original: '[[folder/subfolder/ProjectNote]]',
+						},
+					],
+				})
+			);
+
+			const result = await manager.getParentProject(mockFile as unknown as TFile);
+
+			expect(result).toBe('ProjectNote');
+		});
+
+		it('should ignore header reference in frontmatterLinks', async () => {
+			const settings = createDefaultSettings({ parentProjectEnabled: true });
+			manager.updateSettings(settings);
+
+			const mockFile = createMockTFile();
+			mockApp.metadataCache.getFileCache.mockReturnValueOnce(
+				createMockFileCache({
+					frontmatter: { project: '[[ProjectNote#Section]]' },
+					frontmatterLinks: [
+						{
+							key: 'project',
+							link: 'ProjectNote#Section',
+							original: '[[ProjectNote#Section]]',
+						},
+					],
+				})
+			);
+
+			const result = await manager.getParentProject(mockFile as unknown as TFile);
+
+			expect(result).toBe('ProjectNote');
+		});
+
+		it('should use frontmatterLinks over frontmatter value', async () => {
+			const settings = createDefaultSettings({ parentProjectEnabled: true });
+			manager.updateSettings(settings);
+
+			const mockFile = createMockTFile();
+			mockApp.metadataCache.getFileCache.mockReturnValueOnce(
+				createMockFileCache({
+					frontmatter: { project: '[[ProjectNote]]' },
+					frontmatterLinks: [
+						{
+							key: 'project',
+							link: 'RealProject',
+							original: '[[RealProject]]',
+						},
+					],
+				})
+			);
+
+			const result = await manager.getParentProject(mockFile as unknown as TFile);
+
+			// Should use frontmatterLinks data
+			expect(result).toBe('RealProject');
+		});
+
+		it('should ignore frontmatterLinks with different key', async () => {
+			const settings = createDefaultSettings({ parentProjectEnabled: true });
+			manager.updateSettings(settings);
+
+			const mockFile = createMockTFile();
+			mockApp.metadataCache.getFileCache.mockReturnValueOnce(
+				createMockFileCache({
+					frontmatter: { project: 'PlainProject' },
+					frontmatterLinks: [
+						{
+							key: 'other_field',
+							link: 'OtherNote',
+							original: '[[OtherNote]]',
+						},
+					],
+				})
+			);
+
+			const result = await manager.getParentProject(mockFile as unknown as TFile);
+
+			// Should fall back to plain frontmatter value
+			expect(result).toBe('PlainProject');
+		});
+	});
+
 	describe('parseProjectValue', () => {
 		// Note: parseProjectValue is private, so we test it through getParentProject
 		// We need to enable parentProjectEnabled and set up the mock cache

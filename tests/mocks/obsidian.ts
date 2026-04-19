@@ -37,11 +37,40 @@ export const createMockTFile = (overrides: Partial<MockTFile> = {}): MockTFile =
 	...overrides,
 });
 
-export const createMockFileCache = (frontmatter: Record<string, unknown> | null = null) => {
-	if (!frontmatter) {
+export interface FrontmatterLinkCache {
+	key: string;
+	link: string;
+	original: string;
+	displayText?: string;
+}
+
+export interface MockFileCacheOptions {
+	frontmatter?: Record<string, unknown> | null;
+	frontmatterLinks?: FrontmatterLinkCache[];
+}
+
+export const createMockFileCache = (
+	options: Record<string, unknown> | null | MockFileCacheOptions = null
+) => {
+	// Legacy support: if passed a simple object or null, treat as frontmatter only
+	if (options === null) {
 		return null;
 	}
+
+	// Check if it's the new options format (has frontmatter or frontmatterLinks keys)
+	if ('frontmatter' in options || 'frontmatterLinks' in options) {
+		const opts = options as MockFileCacheOptions;
+		if (!opts.frontmatter && !opts.frontmatterLinks) {
+			return null;
+		}
+		return {
+			frontmatter: opts.frontmatter || undefined,
+			frontmatterLinks: opts.frontmatterLinks || undefined,
+		};
+	}
+
+	// Legacy format: treat the entire object as frontmatter
 	return {
-		frontmatter,
+		frontmatter: options as Record<string, unknown>,
 	};
 };
