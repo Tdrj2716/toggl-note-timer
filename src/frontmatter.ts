@@ -34,17 +34,57 @@ export class FrontmatterManager {
 		});
 	}
 
+	// Result type for onEnd
 	// Update frontmatter when timer ends (completed)
-	async onEnd(file: TFile, durationSeconds: number): Promise<void> {
+	async onEnd(file: TFile, durationSeconds: number): Promise<{ warning?: string }> {
+		let warning: string | undefined;
+
 		await this.app.fileManager.processFrontMatter(file, (frontmatter) => {
-			// Set duration
-			frontmatter['duration'] = durationSeconds;
+			const key = this.settings.durationKey;
+
+			// Convert seconds to the configured unit
+			const convertedDuration = this.convertDuration(durationSeconds);
+
+			// Get existing value
+			const existingValue = frontmatter[key];
+			let newDuration = convertedDuration;
+
+			// Check if existing value is a non-negative number
+			if (typeof existingValue === 'number' && !isNaN(existingValue)) {
+				if (existingValue >= 0) {
+					// Add to existing non-negative value
+					newDuration = existingValue + convertedDuration;
+				} else {
+					// Negative number - replace and warn
+					warning = `Existing duration was negative (${existingValue}). Replaced with new value.`;
+				}
+			} else if (existingValue !== undefined && existingValue !== null) {
+				// Non-numeric value exists - replace and warn
+				warning = `Existing duration was not a number (${existingValue}). Replaced with new value.`;
+			}
+
+			frontmatter[key] = newDuration;
 
 			// Update status if enabled
 			if (this.settings.statusEnabled) {
 				frontmatter[this.settings.statusKey] = this.settings.statusValueEnd;
 			}
 		});
+
+		return { warning };
+	}
+
+	// Convert seconds to the configured duration unit
+	private convertDuration(seconds: number): number {
+		switch (this.settings.durationUnit) {
+			case 'minute':
+				return seconds / 60;
+			case 'hour':
+				return seconds / 3600;
+			case 'second':
+			default:
+				return seconds;
+		}
 	}
 
 	// Get parent project name from frontmatter

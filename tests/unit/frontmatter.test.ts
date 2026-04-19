@@ -382,7 +382,7 @@ describe('FrontmatterManager', () => {
 	});
 
 	describe('onStart', () => {
-		it('should set toggl_project_id and status', async () => {
+		it('should set status', async () => {
 			const mockFile = createMockTFile();
 			let capturedFrontmatter: Record<string, unknown> = {};
 
@@ -392,9 +392,8 @@ describe('FrontmatterManager', () => {
 				}
 			);
 
-			await manager.onStart(mockFile as unknown as TFile, 67890);
+			await manager.onStart(mockFile as unknown as TFile);
 
-			expect(capturedFrontmatter['toggl_project_id']).toBe('67890');
 			expect(capturedFrontmatter['status']).toBe('in progress');
 		});
 
@@ -411,9 +410,8 @@ describe('FrontmatterManager', () => {
 				}
 			);
 
-			await manager.onStart(mockFile as unknown as TFile, 67890);
+			await manager.onStart(mockFile as unknown as TFile);
 
-			expect(capturedFrontmatter['toggl_project_id']).toBe('67890');
 			expect(capturedFrontmatter['status']).toBeUndefined();
 		});
 
@@ -433,7 +431,7 @@ describe('FrontmatterManager', () => {
 				}
 			);
 
-			await manager.onStart(mockFile as unknown as TFile, 67890);
+			await manager.onStart(mockFile as unknown as TFile);
 
 			expect(capturedFrontmatter['task_status']).toBe('working');
 		});
@@ -485,10 +483,11 @@ describe('FrontmatterManager', () => {
 				}
 			);
 
-			await manager.onEnd(mockFile as unknown as TFile, 3600);
+			const result = await manager.onEnd(mockFile as unknown as TFile, 3600);
 
 			expect(capturedFrontmatter['duration']).toBe(3600);
 			expect(capturedFrontmatter['status']).toBe('done');
+			expect(result.warning).toBeUndefined();
 		});
 
 		it('should not set status when statusEnabled is false', async () => {
@@ -504,10 +503,151 @@ describe('FrontmatterManager', () => {
 				}
 			);
 
-			await manager.onEnd(mockFile as unknown as TFile, 3600);
+			const result = await manager.onEnd(mockFile as unknown as TFile, 3600);
 
 			expect(capturedFrontmatter['duration']).toBe(3600);
 			expect(capturedFrontmatter['status']).toBeUndefined();
+			expect(result.warning).toBeUndefined();
+		});
+
+		it('should add to existing non-negative duration value', async () => {
+			const mockFile = createMockTFile();
+			let capturedFrontmatter: Record<string, unknown> = { duration: 100 };
+
+			mockApp.fileManager.processFrontMatter.mockImplementationOnce(
+				async (_file: TFile, callback: (fm: Record<string, unknown>) => void) => {
+					callback(capturedFrontmatter);
+				}
+			);
+
+			const result = await manager.onEnd(mockFile as unknown as TFile, 50);
+
+			expect(capturedFrontmatter['duration']).toBe(150);
+			expect(result.warning).toBeUndefined();
+		});
+
+		it('should add to zero duration without warning', async () => {
+			const mockFile = createMockTFile();
+			let capturedFrontmatter: Record<string, unknown> = { duration: 0 };
+
+			mockApp.fileManager.processFrontMatter.mockImplementationOnce(
+				async (_file: TFile, callback: (fm: Record<string, unknown>) => void) => {
+					callback(capturedFrontmatter);
+				}
+			);
+
+			const result = await manager.onEnd(mockFile as unknown as TFile, 100);
+
+			expect(capturedFrontmatter['duration']).toBe(100);
+			expect(result.warning).toBeUndefined();
+		});
+
+		it('should replace negative duration value and return warning', async () => {
+			const mockFile = createMockTFile();
+			let capturedFrontmatter: Record<string, unknown> = { duration: -50 };
+
+			mockApp.fileManager.processFrontMatter.mockImplementationOnce(
+				async (_file: TFile, callback: (fm: Record<string, unknown>) => void) => {
+					callback(capturedFrontmatter);
+				}
+			);
+
+			const result = await manager.onEnd(mockFile as unknown as TFile, 100);
+
+			expect(capturedFrontmatter['duration']).toBe(100);
+			expect(result.warning).toContain('negative');
+		});
+
+		it('should replace non-numeric duration value and return warning', async () => {
+			const mockFile = createMockTFile();
+			let capturedFrontmatter: Record<string, unknown> = { duration: 'invalid' };
+
+			mockApp.fileManager.processFrontMatter.mockImplementationOnce(
+				async (_file: TFile, callback: (fm: Record<string, unknown>) => void) => {
+					callback(capturedFrontmatter);
+				}
+			);
+
+			const result = await manager.onEnd(mockFile as unknown as TFile, 100);
+
+			expect(capturedFrontmatter['duration']).toBe(100);
+			expect(result.warning).toContain('not a number');
+		});
+
+		it('should use custom duration key', async () => {
+			const settings = createDefaultSettings({ durationKey: 'time_spent' });
+			manager.updateSettings(settings);
+
+			const mockFile = createMockTFile();
+			let capturedFrontmatter: Record<string, unknown> = { time_spent: 200 };
+
+			mockApp.fileManager.processFrontMatter.mockImplementationOnce(
+				async (_file: TFile, callback: (fm: Record<string, unknown>) => void) => {
+					callback(capturedFrontmatter);
+				}
+			);
+
+			const result = await manager.onEnd(mockFile as unknown as TFile, 100);
+
+			expect(capturedFrontmatter['time_spent']).toBe(300);
+			expect(result.warning).toBeUndefined();
+		});
+
+		it('should convert duration to minutes when unit is minute', async () => {
+			const settings = createDefaultSettings({ durationUnit: 'minute' });
+			manager.updateSettings(settings);
+
+			const mockFile = createMockTFile();
+			let capturedFrontmatter: Record<string, unknown> = {};
+
+			mockApp.fileManager.processFrontMatter.mockImplementationOnce(
+				async (_file: TFile, callback: (fm: Record<string, unknown>) => void) => {
+					callback(capturedFrontmatter);
+				}
+			);
+
+			const result = await manager.onEnd(mockFile as unknown as TFile, 120); // 120 seconds
+
+			expect(capturedFrontmatter['duration']).toBe(2); // 2 minutes
+			expect(result.warning).toBeUndefined();
+		});
+
+		it('should convert duration to hours when unit is hour', async () => {
+			const settings = createDefaultSettings({ durationUnit: 'hour' });
+			manager.updateSettings(settings);
+
+			const mockFile = createMockTFile();
+			let capturedFrontmatter: Record<string, unknown> = {};
+
+			mockApp.fileManager.processFrontMatter.mockImplementationOnce(
+				async (_file: TFile, callback: (fm: Record<string, unknown>) => void) => {
+					callback(capturedFrontmatter);
+				}
+			);
+
+			const result = await manager.onEnd(mockFile as unknown as TFile, 3600); // 3600 seconds
+
+			expect(capturedFrontmatter['duration']).toBe(1); // 1 hour
+			expect(result.warning).toBeUndefined();
+		});
+
+		it('should accumulate with correct unit conversion', async () => {
+			const settings = createDefaultSettings({ durationUnit: 'minute' });
+			manager.updateSettings(settings);
+
+			const mockFile = createMockTFile();
+			let capturedFrontmatter: Record<string, unknown> = { duration: 5 }; // 5 minutes existing
+
+			mockApp.fileManager.processFrontMatter.mockImplementationOnce(
+				async (_file: TFile, callback: (fm: Record<string, unknown>) => void) => {
+					callback(capturedFrontmatter);
+				}
+			);
+
+			const result = await manager.onEnd(mockFile as unknown as TFile, 180); // 180 seconds = 3 minutes
+
+			expect(capturedFrontmatter['duration']).toBe(8); // 5 + 3 = 8 minutes
+			expect(result.warning).toBeUndefined();
 		});
 	});
 

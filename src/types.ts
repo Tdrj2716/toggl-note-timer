@@ -1,6 +1,9 @@
 // Separator type for entry title generation
 export type SeparatorType = 'none' | 'space' | 'slash' | 'custom';
 
+// Duration unit type for frontmatter storage
+export type DurationUnit = 'second' | 'minute' | 'hour';
+
 // Plugin settings interface
 export interface TogglNoteTimerSettings {
 	// Toggl API settings
@@ -19,6 +22,8 @@ export interface TogglNoteTimerSettings {
 
 	// Duration settings
 	durationPeriodDays: number;
+	durationKey: string;
+	durationUnit: DurationUnit;
 
 	// Sync settings
 	syncIntervalMinutes: number;
@@ -42,6 +47,8 @@ export const DEFAULT_SETTINGS: TogglNoteTimerSettings = {
 	separatorType: 'slash',
 	customSeparator: '',
 	durationPeriodDays: 7,
+	durationKey: 'duration',
+	durationUnit: 'second',
 	syncIntervalMinutes: 3,
 	statusEnabled: true,
 	statusKey: 'status',

@@ -308,7 +308,10 @@ export default class TogglNoteTimerPlugin extends Plugin {
 					}
 
 					// Update frontmatter with duration (0 if no project)
-					await this.frontmatterManager.onEnd(file, duration);
+					const result = await this.frontmatterManager.onEnd(file, duration);
+					if (result.warning) {
+						new Notice(result.warning);
+					}
 				}
 			}
 

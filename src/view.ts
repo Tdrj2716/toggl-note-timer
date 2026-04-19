@@ -90,7 +90,7 @@ export class TogglNoteTimerView extends ItemView {
 
 		// Project selection
 		const projectSection = this.rootEl.createDiv({ cls: 'setting-item' });
-		projectSection.createEl('div', { text: 'Project', cls: 'setting-item-name' });
+		projectSection.createEl('div', { text: 'Toggl Project', cls: 'setting-item-name' });
 		const projectControl = projectSection.createDiv({ cls: 'setting-item-control' });
 
 		this.projectDropdown = new DropdownComponent(projectControl);

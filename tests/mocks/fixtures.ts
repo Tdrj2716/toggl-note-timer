@@ -10,6 +10,8 @@ export const createDefaultSettings = (overrides: Partial<TogglNoteTimerSettings>
 	separatorType: 'slash',
 	customSeparator: '',
 	durationPeriodDays: 7,
+	durationKey: 'duration',
+	durationUnit: 'second',
 	syncIntervalMinutes: 3,
 	statusEnabled: true,
 	statusKey: 'status',
