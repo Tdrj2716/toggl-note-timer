@@ -21,9 +21,8 @@ ObsidianノートからTogglタイムトラッキングを直接操作するプ�
 
 | フィールド | 説明 | ステータス |
 |-----------|------|----------|
-| toggl_project_id | TogglプロジェクトID | ✅ 実装済 |
 | status | タスクステータス（in progress/pending/done） | ✅ 実装済 |
-| duration | 合計作業時間（秒） | ✅ 実装済 |
+| duration | 合計作業時間（単位: 秒/分/時間、加算対応） | ✅ 実装済 |
 | project | 親プロジェクト（wikiリンク対応） | ✅ 実装済 |
 
 ### 1.3 エントリタイトル生成
@@ -108,6 +107,8 @@ TogglNoteTimerPlugin (main.ts)
 | separatorType | 'slash' | タイトルセパレータ |
 | customSeparator | '' | カスタムセパレータ |
 | durationPeriodDays | 7 | duration計算期間 |
+| durationKey | 'duration' | durationのfrontmatterキー名 |
+| durationUnit | 'second' | duration値の単位（second/minute/hour） |
 | syncIntervalMinutes | 3 | 同期間隔 |
 | statusEnabled | true | ステータス更新有効 |
 | statusKey | 'status' | ステータスキー |

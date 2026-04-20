@@ -110,7 +110,6 @@ ObsidianのサイドパネルからToggl Trackのタイムトラッキングを�
 **開始ボタン押下時:**
 ```yaml
 ---
-toggl_project_id: "選択されたプロジェクトのID"
 status: "in progress"
 ---
 ```
@@ -118,7 +117,6 @@ status: "in progress"
 **停止ボタン押下時:**
 ```yaml
 ---
-toggl_project_id: "プロジェクトID"
 status: "pending"
 ---
 ```
@@ -126,14 +124,15 @@ status: "pending"
 **終了ボタン押下時:**
 ```yaml
 ---
-toggl_project_id: "プロジェクトID"
 status: "done"
-duration: 3600  # 秒単位の合計時間
+duration: 3600  # 設定された単位での合計時間
 ---
 ```
 
-- `duration`が既に存在する場合は上書きする
-- `toggl_project_id`は開始時に記録し、duration計算時のフィルタリングに使用
+- `duration`が既に存在する場合:
+  - 既存値が非負（0以上）の数値 → 新しい値を**加算**
+  - 既存値が負の数値または数値以外 → 新しい値で**置き換え**、警告を表示
+- `duration`のキー名と単位（秒/分/時間）はプラグイン設定でカスタマイズ可能
 - `status`が既に存在する場合は上書きする
 - `status`のキー名と各値はプラグイン設定でカスタマイズ可能
 - `status`機能自体の有効/無効もプラグイン設定で選択可能
@@ -248,6 +247,8 @@ duration: 3600  # 秒単位の合計時間
 | 設定項目 | 説明 | 必須 | デフォルト値 |
 |---------|------|------|------------|
 | duration計算期間 | 合計対象エントリの期間（日数） | - | 7 |
+| durationキー名 | frontmatterのキー名 | - | duration |
+| duration単位 | 値の単位（秒/分/時間） | - | second |
 
 ### 同期設定
 
@@ -319,9 +320,8 @@ duration: 3600  # 秒単位の合計時間
 ```yaml
 ---
 project: "[[ParentProject]]"  # 親プロジェクト連携用（オプション）
-toggl_project_id: "project_id_string"
 status: "in progress"  # or "pending" or "done"（キー名・値はカスタマイズ可能）
-duration: 3600
+duration: 3600  # 単位は設定で変更可能（秒/分/時間）
 ---
 ```
 
@@ -329,6 +329,10 @@ duration: 3600
 - `project: "[[ParentProject]]"` の場合 → `ParentProject/現在のファイル名`
 - `project: "直接指定"` の場合 → `直接指定/現在のファイル名`
 - `project` 未設定の場合 → `現在のファイル名`
+
+**duration加算ルール:**
+- 既存値が0以上の数値 → 新しい値を加算
+- 既存値が負の数値または数値以外 → 新しい値で置き換え、警告表示
 
 ## UI設計
 
