@@ -77,7 +77,7 @@ export class TogglNoteTimerView extends ItemView {
 		const isRunning = this.plugin.runningState.entryId !== null;
 
 		if (isRunning) {
-			this.renderRunningState();
+			await this.renderRunningState();
 		} else {
 			await this.renderIdleState();
 		}
@@ -106,13 +106,13 @@ export class TogglNoteTimerView extends ItemView {
 
 		// Current file display
 		const fileSection = this.rootEl.createDiv({ cls: 'toggl-info-item' });
-		fileSection.createEl('span', { text: 'File: ', cls: 'toggl-info-label' });
+		fileSection.createEl('span', { text: 'Current file: ', cls: 'toggl-info-label' });
 		this.fileNameEl = fileSection.createEl('span', { cls: 'toggl-info-value' });
 
 		// Parent project display
 		if (this.plugin.settings.parentProjectEnabled) {
 			const parentSection = this.rootEl.createDiv({ cls: 'toggl-info-item' });
-			parentSection.createEl('span', { text: 'Parent: ', cls: 'toggl-info-label' });
+			parentSection.createEl('span', { text: 'Parent file: ', cls: 'toggl-info-label' });
 			this.parentProjectEl = parentSection.createEl('span', { cls: 'toggl-info-value' });
 		}
 
@@ -131,7 +131,7 @@ export class TogglNoteTimerView extends ItemView {
 		await this.updateCurrentFile();
 	}
 
-	private renderRunningState(): void {
+	private async renderRunningState(): Promise<void> {
 		if (!this.rootEl) return;
 		const state = this.plugin.runningState;
 
@@ -144,7 +144,7 @@ export class TogglNoteTimerView extends ItemView {
 
 		// Current project
 		const projectInfo = this.rootEl.createDiv({ cls: 'toggl-info-item' });
-		projectInfo.createEl('span', { text: 'Project: ', cls: 'toggl-info-label' });
+		projectInfo.createEl('span', { text: 'Toggl Project: ', cls: 'toggl-info-label' });
 		const project = state.projectId
 			? this.plugin.getProjectById(parseInt(state.projectId))
 			: null;
@@ -155,9 +155,25 @@ export class TogglNoteTimerView extends ItemView {
 
 		// Current file
 		const fileInfo = this.rootEl.createDiv({ cls: 'toggl-info-item' });
-		fileInfo.createEl('span', { text: 'File: ', cls: 'toggl-info-label' });
+		fileInfo.createEl('span', { text: 'Current file: ', cls: 'toggl-info-label' });
 		const fileName = state.filePath?.split('/').pop() || 'Unknown';
 		fileInfo.createEl('span', { text: fileName, cls: 'toggl-info-value' });
+
+		// Parent project display (fixed to running file)
+		if (this.plugin.settings.parentProjectEnabled && state.filePath) {
+			const parentSection = this.rootEl.createDiv({ cls: 'toggl-info-item' });
+			parentSection.createEl('span', { text: 'Parent file: ', cls: 'toggl-info-label' });
+			const parentProjectEl = parentSection.createEl('span', { cls: 'toggl-info-value' });
+
+			// Get parent file from the running file (not active file)
+			const runningFile = this.app.vault.getAbstractFileByPath(state.filePath);
+			if (runningFile instanceof TFile && this.plugin.frontmatterManager) {
+				const parentProject = await this.plugin.frontmatterManager.getParentProject(runningFile);
+				parentProjectEl.setText(parentProject || '(not set)');
+			} else {
+				parentProjectEl.setText('(not set)');
+			}
+		}
 
 		// Buttons
 		const buttonSection = this.rootEl.createDiv({ cls: 'toggl-button-section' });
@@ -175,6 +191,7 @@ export class TogglNoteTimerView extends ItemView {
 	private async updateCurrentFile(): Promise<void> {
 		const activeFile = this.app.workspace.getActiveFile();
 		const canStart = this.canStartTimer(activeFile);
+		const isRunning = this.plugin.runningState.entryId !== null;
 
 		if (this.fileNameEl) {
 			if (activeFile && activeFile.extension === 'md') {
@@ -184,8 +201,9 @@ export class TogglNoteTimerView extends ItemView {
 			}
 		}
 
-		// Update parent project display
-		if (this.parentProjectEl && activeFile && this.plugin.frontmatterManager) {
+		// Update parent project display only when NOT running
+		// (when running, parent file is fixed to the running file)
+		if (!isRunning && this.parentProjectEl && activeFile && this.plugin.frontmatterManager) {
 			const parentProject = await this.plugin.frontmatterManager.getParentProject(activeFile);
 			if (parentProject) {
 				this.parentProjectEl.setText(parentProject);
