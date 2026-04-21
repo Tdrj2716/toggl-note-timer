@@ -591,6 +591,334 @@ describe('FrontmatterManager', () => {
 		});
 	});
 
+	describe('convertDuration rounding', () => {
+		describe('when durationUnit is second', () => {
+			it('should return integer seconds without rounding', async () => {
+				const settings = createDefaultSettings({ durationUnit: 'second' });
+				manager.updateSettings(settings);
+
+				const mockFile = createMockTFile();
+				let capturedFrontmatter: Record<string, unknown> = {};
+
+				mockApp.fileManager.processFrontMatter.mockImplementation(
+					async (_file: TFile, callback: (fm: Record<string, unknown>) => void) => {
+						callback(capturedFrontmatter);
+					}
+				);
+
+				await manager.onEnd(mockFile as unknown as TFile, 123);
+
+				expect(capturedFrontmatter['duration']).toBe(123);
+			});
+
+			it('should handle zero seconds', async () => {
+				const settings = createDefaultSettings({ durationUnit: 'second' });
+				manager.updateSettings(settings);
+
+				const mockFile = createMockTFile();
+				let capturedFrontmatter: Record<string, unknown> = {};
+
+				mockApp.fileManager.processFrontMatter.mockImplementation(
+					async (_file: TFile, callback: (fm: Record<string, unknown>) => void) => {
+						callback(capturedFrontmatter);
+					}
+				);
+
+				await manager.onEnd(mockFile as unknown as TFile, 0);
+
+				expect(capturedFrontmatter['duration']).toBe(0);
+			});
+
+			it('should handle large values', async () => {
+				const settings = createDefaultSettings({ durationUnit: 'second' });
+				manager.updateSettings(settings);
+
+				const mockFile = createMockTFile();
+				let capturedFrontmatter: Record<string, unknown> = {};
+
+				mockApp.fileManager.processFrontMatter.mockImplementation(
+					async (_file: TFile, callback: (fm: Record<string, unknown>) => void) => {
+						callback(capturedFrontmatter);
+					}
+				);
+
+				await manager.onEnd(mockFile as unknown as TFile, 3600);
+
+				expect(capturedFrontmatter['duration']).toBe(3600);
+			});
+		});
+
+		describe('when durationUnit is minute', () => {
+			it('should handle zero seconds', async () => {
+				const settings = createDefaultSettings({ durationUnit: 'minute' });
+				manager.updateSettings(settings);
+
+				const mockFile = createMockTFile();
+				let capturedFrontmatter: Record<string, unknown> = {};
+
+				mockApp.fileManager.processFrontMatter.mockImplementation(
+					async (_file: TFile, callback: (fm: Record<string, unknown>) => void) => {
+						callback(capturedFrontmatter);
+					}
+				);
+
+				await manager.onEnd(mockFile as unknown as TFile, 0);
+
+				expect(capturedFrontmatter['duration']).toBe(0);
+			});
+
+			it('should handle exact divisions without rounding', async () => {
+				const settings = createDefaultSettings({ durationUnit: 'minute' });
+				manager.updateSettings(settings);
+
+				const mockFile = createMockTFile();
+				let capturedFrontmatter: Record<string, unknown> = {};
+
+				mockApp.fileManager.processFrontMatter.mockImplementation(
+					async (_file: TFile, callback: (fm: Record<string, unknown>) => void) => {
+						callback(capturedFrontmatter);
+					}
+				);
+
+				// 60 seconds → 1.0 minute
+				await manager.onEnd(mockFile as unknown as TFile, 60);
+				expect(capturedFrontmatter['duration']).toBe(1);
+
+				// 120 seconds → 2.0 minutes
+				capturedFrontmatter = {};
+				await manager.onEnd(mockFile as unknown as TFile, 120);
+				expect(capturedFrontmatter['duration']).toBe(2);
+			});
+
+			it('should round down when 2nd decimal < 5', async () => {
+				const settings = createDefaultSettings({ durationUnit: 'minute' });
+				manager.updateSettings(settings);
+
+				const mockFile = createMockTFile();
+				let capturedFrontmatter: Record<string, unknown> = {};
+
+				mockApp.fileManager.processFrontMatter.mockImplementation(
+					async (_file: TFile, callback: (fm: Record<string, unknown>) => void) => {
+						callback(capturedFrontmatter);
+					}
+				);
+
+				// 91 seconds → 1.516... → 1.5 minutes
+				await manager.onEnd(mockFile as unknown as TFile, 91);
+				expect(capturedFrontmatter['duration']).toBe(1.5);
+
+				// 62 seconds → 1.033... → 1.0 minutes
+				capturedFrontmatter = {};
+				await manager.onEnd(mockFile as unknown as TFile, 62);
+				expect(capturedFrontmatter['duration']).toBe(1);
+			});
+
+			it('should round up when 2nd decimal >= 5', async () => {
+				const settings = createDefaultSettings({ durationUnit: 'minute' });
+				manager.updateSettings(settings);
+
+				const mockFile = createMockTFile();
+				let capturedFrontmatter: Record<string, unknown> = {};
+
+				mockApp.fileManager.processFrontMatter.mockImplementation(
+					async (_file: TFile, callback: (fm: Record<string, unknown>) => void) => {
+						callback(capturedFrontmatter);
+					}
+				);
+
+				// 95 seconds → 1.583... → 1.6 minutes
+				await manager.onEnd(mockFile as unknown as TFile, 95);
+				expect(capturedFrontmatter['duration']).toBe(1.6);
+
+				// 65 seconds → 1.083... → 1.1 minutes
+				capturedFrontmatter = {};
+				await manager.onEnd(mockFile as unknown as TFile, 65);
+				expect(capturedFrontmatter['duration']).toBe(1.1);
+
+				// 64 seconds → 1.066... → 1.1 minutes
+				capturedFrontmatter = {};
+				await manager.onEnd(mockFile as unknown as TFile, 64);
+				expect(capturedFrontmatter['duration']).toBe(1.1);
+
+				// 63 seconds → 1.05 → 1.1 minutes (midpoint)
+				capturedFrontmatter = {};
+				await manager.onEnd(mockFile as unknown as TFile, 63);
+				expect(capturedFrontmatter['duration']).toBe(1.1);
+			});
+
+			it('should handle very small values', async () => {
+				const settings = createDefaultSettings({ durationUnit: 'minute' });
+				manager.updateSettings(settings);
+
+				const mockFile = createMockTFile();
+				let capturedFrontmatter: Record<string, unknown> = {};
+
+				mockApp.fileManager.processFrontMatter.mockImplementation(
+					async (_file: TFile, callback: (fm: Record<string, unknown>) => void) => {
+						callback(capturedFrontmatter);
+					}
+				);
+
+				// 1 second → 0.016... → 0.0 minutes
+				await manager.onEnd(mockFile as unknown as TFile, 1);
+				expect(capturedFrontmatter['duration']).toBe(0);
+			});
+
+			it('should handle large values', async () => {
+				const settings = createDefaultSettings({ durationUnit: 'minute' });
+				manager.updateSettings(settings);
+
+				const mockFile = createMockTFile();
+				let capturedFrontmatter: Record<string, unknown> = {};
+
+				mockApp.fileManager.processFrontMatter.mockImplementation(
+					async (_file: TFile, callback: (fm: Record<string, unknown>) => void) => {
+						callback(capturedFrontmatter);
+					}
+				);
+
+				// 3599 seconds → 59.983... → 60.0 minutes
+				await manager.onEnd(mockFile as unknown as TFile, 3599);
+				expect(capturedFrontmatter['duration']).toBe(60);
+			});
+		});
+
+		describe('when durationUnit is hour', () => {
+			it('should handle zero seconds', async () => {
+				const settings = createDefaultSettings({ durationUnit: 'hour' });
+				manager.updateSettings(settings);
+
+				const mockFile = createMockTFile();
+				let capturedFrontmatter: Record<string, unknown> = {};
+
+				mockApp.fileManager.processFrontMatter.mockImplementation(
+					async (_file: TFile, callback: (fm: Record<string, unknown>) => void) => {
+						callback(capturedFrontmatter);
+					}
+				);
+
+				await manager.onEnd(mockFile as unknown as TFile, 0);
+
+				expect(capturedFrontmatter['duration']).toBe(0);
+			});
+
+			it('should handle exact divisions without rounding', async () => {
+				const settings = createDefaultSettings({ durationUnit: 'hour' });
+				manager.updateSettings(settings);
+
+				const mockFile = createMockTFile();
+				let capturedFrontmatter: Record<string, unknown> = {};
+
+				mockApp.fileManager.processFrontMatter.mockImplementation(
+					async (_file: TFile, callback: (fm: Record<string, unknown>) => void) => {
+						callback(capturedFrontmatter);
+					}
+				);
+
+				// 3600 seconds → 1.0 hour
+				await manager.onEnd(mockFile as unknown as TFile, 3600);
+				expect(capturedFrontmatter['duration']).toBe(1);
+
+				// 7200 seconds → 2.0 hours
+				capturedFrontmatter = {};
+				await manager.onEnd(mockFile as unknown as TFile, 7200);
+				expect(capturedFrontmatter['duration']).toBe(2);
+			});
+
+			it('should round down when 2nd decimal < 5', async () => {
+				const settings = createDefaultSettings({ durationUnit: 'hour' });
+				manager.updateSettings(settings);
+
+				const mockFile = createMockTFile();
+				let capturedFrontmatter: Record<string, unknown> = {};
+
+				mockApp.fileManager.processFrontMatter.mockImplementation(
+					async (_file: TFile, callback: (fm: Record<string, unknown>) => void) => {
+						callback(capturedFrontmatter);
+					}
+				);
+
+				// 5460 seconds → 1.516... → 1.5 hours
+				await manager.onEnd(mockFile as unknown as TFile, 5460);
+				expect(capturedFrontmatter['duration']).toBe(1.5);
+
+				// 3720 seconds → 1.033... → 1.0 hours
+				capturedFrontmatter = {};
+				await manager.onEnd(mockFile as unknown as TFile, 3720);
+				expect(capturedFrontmatter['duration']).toBe(1);
+			});
+
+			it('should round up when 2nd decimal >= 5', async () => {
+				const settings = createDefaultSettings({ durationUnit: 'hour' });
+				manager.updateSettings(settings);
+
+				const mockFile = createMockTFile();
+				let capturedFrontmatter: Record<string, unknown> = {};
+
+				mockApp.fileManager.processFrontMatter.mockImplementation(
+					async (_file: TFile, callback: (fm: Record<string, unknown>) => void) => {
+						callback(capturedFrontmatter);
+					}
+				);
+
+				// 5700 seconds → 1.583... → 1.6 hours
+				await manager.onEnd(mockFile as unknown as TFile, 5700);
+				expect(capturedFrontmatter['duration']).toBe(1.6);
+
+				// 3900 seconds → 1.083... → 1.1 hours
+				capturedFrontmatter = {};
+				await manager.onEnd(mockFile as unknown as TFile, 3900);
+				expect(capturedFrontmatter['duration']).toBe(1.1);
+
+				// 3840 seconds → 1.066... → 1.1 hours
+				capturedFrontmatter = {};
+				await manager.onEnd(mockFile as unknown as TFile, 3840);
+				expect(capturedFrontmatter['duration']).toBe(1.1);
+
+				// 3780 seconds → 1.05 → 1.1 hours (midpoint)
+				capturedFrontmatter = {};
+				await manager.onEnd(mockFile as unknown as TFile, 3780);
+				expect(capturedFrontmatter['duration']).toBe(1.1);
+			});
+
+			it('should handle very small values', async () => {
+				const settings = createDefaultSettings({ durationUnit: 'hour' });
+				manager.updateSettings(settings);
+
+				const mockFile = createMockTFile();
+				let capturedFrontmatter: Record<string, unknown> = {};
+
+				mockApp.fileManager.processFrontMatter.mockImplementation(
+					async (_file: TFile, callback: (fm: Record<string, unknown>) => void) => {
+						callback(capturedFrontmatter);
+					}
+				);
+
+				// 60 seconds → 0.016... → 0.0 hours
+				await manager.onEnd(mockFile as unknown as TFile, 60);
+				expect(capturedFrontmatter['duration']).toBe(0);
+			});
+
+			it('should handle large values', async () => {
+				const settings = createDefaultSettings({ durationUnit: 'hour' });
+				manager.updateSettings(settings);
+
+				const mockFile = createMockTFile();
+				let capturedFrontmatter: Record<string, unknown> = {};
+
+				mockApp.fileManager.processFrontMatter.mockImplementation(
+					async (_file: TFile, callback: (fm: Record<string, unknown>) => void) => {
+						callback(capturedFrontmatter);
+					}
+				);
+
+				// 359940 seconds → 99.983... → 100.0 hours
+				await manager.onEnd(mockFile as unknown as TFile, 359940);
+				expect(capturedFrontmatter['duration']).toBe(100);
+			});
+		});
+	});
+
 	describe('updateSettings', () => {
 		it('should update internal settings', async () => {
 			const newSettings = createDefaultSettings({

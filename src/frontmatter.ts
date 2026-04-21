@@ -73,9 +73,9 @@ export class FrontmatterManager {
 	private convertDuration(seconds: number): number {
 		switch (this.settings.durationUnit) {
 			case 'minute':
-				return seconds / 60;
+				return Math.round((seconds / 60) * 10) / 10;
 			case 'hour':
-				return seconds / 3600;
+				return Math.round((seconds / 3600) * 10) / 10;
 			case 'second':
 			default:
 				return seconds;
