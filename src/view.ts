@@ -36,7 +36,7 @@ export class TogglNoteTimerView extends ItemView {
 	}
 
 	getIcon(): string {
-		return 'clock';
+		return 'timer';
 	}
 
 	async onOpen(): Promise<void> {
