@@ -1,7 +1,7 @@
 import { App, Notice, PluginSettingTab, Setting } from 'obsidian';
 import TogglNoteTimerPlugin from './main';
 import { TogglApi } from './toggl-api';
-import { TogglWorkspace, SeparatorType, DurationUnit } from './types';
+import { TogglWorkspace, SeparatorType } from './types';
 
 export class TogglNoteTimerSettingTab extends PluginSettingTab {
 	plugin: TogglNoteTimerPlugin;
@@ -21,7 +21,7 @@ export class TogglNoteTimerSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName('API Token')
-			.setDesc('Your Toggl Track API token. Find it at Profile Settings > API Token on Toggl.')
+			.setDesc('Your Toggl Track API token. Find it at Profile Settings > API Token on Toggl app.')
 			.addText((text) =>
 				text
 					.setPlaceholder('Enter your API token')
@@ -106,11 +106,11 @@ export class TogglNoteTimerSettingTab extends PluginSettingTab {
 		}
 
 		// ===== Parent Project Settings =====
-		containerEl.createEl('h3', { text: 'Parent Project Settings' });
+		containerEl.createEl('h3', { text: 'Parent Item Settings' });
 
 		new Setting(containerEl)
-			.setName('Enable parent project linking')
-			.setDesc('Prefix entry title with parent project name from frontmatter.')
+			.setName('Enable parent item linking')
+			.setDesc('Prefix entry title with parent item (project, task, etc.) name from frontmatter. The parent item can be a string or an internal link.')
 			.addToggle((toggle) =>
 				toggle
 					.setValue(this.plugin.settings.parentProjectEnabled)
@@ -123,8 +123,8 @@ export class TogglNoteTimerSettingTab extends PluginSettingTab {
 
 		if (this.plugin.settings.parentProjectEnabled) {
 			new Setting(containerEl)
-				.setName('Parent project key')
-				.setDesc('Frontmatter key name for parent project.')
+				.setName('Parent item key')
+				.setDesc('Frontmatter key name for parent item.')
 				.addText((text) =>
 					text
 						.setPlaceholder('project')
@@ -137,7 +137,7 @@ export class TogglNoteTimerSettingTab extends PluginSettingTab {
 
 			new Setting(containerEl)
 				.setName('Separator type')
-				.setDesc('Separator between parent project and file name.')
+				.setDesc('Separator between parent item and file name.')
 				.addDropdown((dropdown) => {
 					dropdown.addOption('none', 'None');
 					dropdown.addOption('space', 'Space');
@@ -169,33 +169,6 @@ export class TogglNoteTimerSettingTab extends PluginSettingTab {
 
 		// ===== Duration Settings =====
 		containerEl.createEl('h3', { text: 'Duration Settings' });
-
-		new Setting(containerEl)
-			.setName('Duration key')
-			.setDesc('Frontmatter key name for storing duration.')
-			.addText((text) =>
-				text
-					.setPlaceholder('duration')
-					.setValue(this.plugin.settings.durationKey)
-					.onChange(async (value) => {
-						this.plugin.settings.durationKey = value || 'duration';
-						await this.plugin.saveSettings();
-					})
-			);
-
-		new Setting(containerEl)
-			.setName('Duration unit')
-			.setDesc('Unit for the duration value in frontmatter.')
-			.addDropdown((dropdown) => {
-				dropdown.addOption('second', 'Seconds');
-				dropdown.addOption('minute', 'Minutes');
-				dropdown.addOption('hour', 'Hours');
-				dropdown.setValue(this.plugin.settings.durationUnit);
-				dropdown.onChange(async (value) => {
-					this.plugin.settings.durationUnit = value as DurationUnit;
-					await this.plugin.saveSettings();
-				});
-			});
 
 		new Setting(containerEl)
 			.setName('Duration calculation period')
