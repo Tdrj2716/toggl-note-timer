@@ -432,7 +432,7 @@ describe('FrontmatterManager', () => {
 			expect(result.warning).toBeUndefined();
 		});
 
-		it('should add to existing non-negative duration value', async () => {
+		it('should replace existing non-negative duration value', async () => {
 			const mockFile = createMockTFile();
 			let capturedFrontmatter: Record<string, unknown> = { duration: 100 };
 
@@ -444,11 +444,11 @@ describe('FrontmatterManager', () => {
 
 			const result = await manager.onEnd(mockFile as unknown as TFile, 50);
 
-			expect(capturedFrontmatter['duration']).toBe(150);
+			expect(capturedFrontmatter['duration']).toBe(50);
 			expect(result.warning).toBeUndefined();
 		});
 
-		it('should add to zero duration without warning', async () => {
+		it('should replace zero duration without warning', async () => {
 			const mockFile = createMockTFile();
 			let capturedFrontmatter: Record<string, unknown> = { duration: 0 };
 
@@ -493,7 +493,7 @@ describe('FrontmatterManager', () => {
 			const result = await manager.onEnd(mockFile as unknown as TFile, 100);
 
 			expect(capturedFrontmatter['duration']).toBe(100);
-			expect(result.warning).toContain('not a number');
+			expect(result.warning).toContain('not a valid number');
 		});
 
 		it('should use custom duration key', async () => {
@@ -511,7 +511,7 @@ describe('FrontmatterManager', () => {
 
 			const result = await manager.onEnd(mockFile as unknown as TFile, 100);
 
-			expect(capturedFrontmatter['time_spent']).toBe(300);
+			expect(capturedFrontmatter['time_spent']).toBe(100);
 			expect(result.warning).toBeUndefined();
 		});
 
@@ -553,7 +553,7 @@ describe('FrontmatterManager', () => {
 			expect(result.warning).toBeUndefined();
 		});
 
-		it('should accumulate with correct unit conversion', async () => {
+		it('should replace with correct unit conversion', async () => {
 			const settings = createDefaultSettings({ durationUnit: 'minute' });
 			manager.updateSettings(settings);
 
@@ -568,7 +568,25 @@ describe('FrontmatterManager', () => {
 
 			const result = await manager.onEnd(mockFile as unknown as TFile, 180); // 180 seconds = 3 minutes
 
-			expect(capturedFrontmatter['duration']).toBe(8); // 5 + 3 = 8 minutes
+			expect(capturedFrontmatter['duration']).toBe(3); // replacement
+			expect(result.warning).toBeUndefined();
+		});
+
+		it('should replace duration from Toggl cumulative total (fix double-counting)', async () => {
+			const mockFile = createMockTFile();
+			let capturedFrontmatter: Record<string, unknown> = { duration: 3600 }; // 1 hour from session 1
+
+			mockApp.fileManager.processFrontMatter.mockImplementationOnce(
+				async (_file: TFile, callback: (fm: Record<string, unknown>) => void) => {
+					callback(capturedFrontmatter);
+				}
+			);
+
+			// Simulate session 2: calculateDuration returns cumulative 5400 (1h + 30min)
+			const result = await manager.onEnd(mockFile as unknown as TFile, 5400);
+
+			// Should be 5400 (replacement), not 9000 (3600 + 5400)
+			expect(capturedFrontmatter['duration']).toBe(5400);
 			expect(result.warning).toBeUndefined();
 		});
 	});

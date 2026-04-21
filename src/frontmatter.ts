@@ -47,23 +47,18 @@ export class FrontmatterManager {
 
 			// Get existing value
 			const existingValue = frontmatter[key];
-			let newDuration = convertedDuration;
 
-			// Check if existing value is a non-negative number
-			if (typeof existingValue === 'number' && !isNaN(existingValue)) {
-				if (existingValue >= 0) {
-					// Add to existing non-negative value
-					newDuration = existingValue + convertedDuration;
-				} else {
-					// Negative number - replace and warn
+			// Warn if existing value is invalid (but still replace)
+			if (existingValue !== undefined && existingValue !== null) {
+				if (typeof existingValue !== 'number' || isNaN(existingValue)) {
+					warning = `Existing duration was not a valid number (${existingValue}). Replaced with new value.`;
+				} else if (existingValue < 0) {
 					warning = `Existing duration was negative (${existingValue}). Replaced with new value.`;
 				}
-			} else if (existingValue !== undefined && existingValue !== null) {
-				// Non-numeric value exists - replace and warn
-				warning = `Existing duration was not a number (${existingValue}). Replaced with new value.`;
 			}
 
-			frontmatter[key] = newDuration;
+			// Always replace with cumulative total from Toggl (source of truth)
+			frontmatter[key] = convertedDuration;
 
 			// Update status if enabled
 			if (this.settings.statusEnabled) {
