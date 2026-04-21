@@ -36,7 +36,7 @@ export class TogglNoteTimerView extends ItemView {
 	}
 
 	getIcon(): string {
-		return 'timer';
+		return this.plugin.getIcon();
 	}
 
 	async onOpen(): Promise<void> {
@@ -112,7 +112,7 @@ export class TogglNoteTimerView extends ItemView {
 		// Parent project display
 		if (this.plugin.settings.parentProjectEnabled) {
 			const parentSection = this.rootEl.createDiv({ cls: 'toggl-info-item' });
-			parentSection.createEl('span', { text: 'Parent file: ', cls: 'toggl-info-label' });
+			parentSection.createEl('span', { text: 'Parent item: ', cls: 'toggl-info-label' });
 			this.parentProjectEl = parentSection.createEl('span', { cls: 'toggl-info-value' });
 		}
 
@@ -162,7 +162,7 @@ export class TogglNoteTimerView extends ItemView {
 		// Parent project display (fixed to running file)
 		if (this.plugin.settings.parentProjectEnabled && state.filePath) {
 			const parentSection = this.rootEl.createDiv({ cls: 'toggl-info-item' });
-			parentSection.createEl('span', { text: 'Parent file: ', cls: 'toggl-info-label' });
+			parentSection.createEl('span', { text: 'Parent item: ', cls: 'toggl-info-label' });
 			const parentProjectEl = parentSection.createEl('span', { cls: 'toggl-info-value' });
 
 			// Get parent file from the running file (not active file)

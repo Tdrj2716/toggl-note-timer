@@ -34,6 +34,10 @@ export default class TogglNoteTimerPlugin extends Plugin {
 	private view: TogglNoteTimerView | null = null;
 	private syncIntervalId: number | null = null;
 
+  getIcon(): string {
+    return 'timer';
+  }
+
 	async onload(): Promise<void> {
 		await this.loadPluginData();
 
@@ -60,7 +64,7 @@ export default class TogglNoteTimerPlugin extends Plugin {
 		this.addSettingTab(new TogglNoteTimerSettingTab(this.app, this));
 
 		// Add ribbon icon to open side panel
-		this.addRibbonIcon('clock', 'Toggl Note Timer', () => {
+		this.addRibbonIcon(this.getIcon(), 'Toggl Note Timer', () => {
 			this.activateView();
 		});
 

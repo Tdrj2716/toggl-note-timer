@@ -1,7 +1,7 @@
 import { App, Notice, PluginSettingTab, Setting } from 'obsidian';
 import TogglNoteTimerPlugin from './main';
 import { TogglApi } from './toggl-api';
-import { TogglWorkspace, SeparatorType } from './types';
+import { TogglWorkspace, SeparatorType, DurationUnit } from './types';
 
 export class TogglNoteTimerSettingTab extends PluginSettingTab {
 	plugin: TogglNoteTimerPlugin;
@@ -169,6 +169,33 @@ export class TogglNoteTimerSettingTab extends PluginSettingTab {
 
 		// ===== Duration Settings =====
 		containerEl.createEl('h3', { text: 'Duration Settings' });
+
+		new Setting(containerEl)
+			.setName('Duration key')
+			.setDesc('Frontmatter key name for storing duration.')
+			.addText((text) =>
+				text
+					.setPlaceholder('duration')
+					.setValue(this.plugin.settings.durationKey)
+					.onChange(async (value) => {
+						this.plugin.settings.durationKey = value || 'duration';
+						await this.plugin.saveSettings();
+					})
+			);
+
+		new Setting(containerEl)
+			.setName('Duration unit')
+			.setDesc('Unit for the duration value in frontmatter.')
+			.addDropdown((dropdown) => {
+				dropdown.addOption('second', 'Seconds');
+				dropdown.addOption('minute', 'Minutes');
+				dropdown.addOption('hour', 'Hours');
+				dropdown.setValue(this.plugin.settings.durationUnit);
+				dropdown.onChange(async (value) => {
+					this.plugin.settings.durationUnit = value as DurationUnit;
+					await this.plugin.saveSettings();
+				});
+			});
 
 		new Setting(containerEl)
 			.setName('Duration calculation period')
