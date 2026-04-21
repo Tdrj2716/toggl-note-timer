@@ -291,26 +291,20 @@ export default class TogglNoteTimerPlugin extends Plugin {
 			// Update frontmatter if file still exists
 			if (filePath) {
 				const file = this.app.vault.getAbstractFileByPath(filePath);
-				if (file instanceof TFile) {
-					let duration = 0;
+				if (file instanceof TFile && this.entryTitleGenerator) {
+					const title = await this.entryTitleGenerator.generateTitle(file);
+					if (title) {
+						// Calculate duration by description only
+						const duration = await this.api.calculateDuration(
+							title,
+							this.settings.durationPeriodDays
+						);
 
-					// Calculate duration only if projectId is available
-					if (projectId) {
-						const title =
-							await this.entryTitleGenerator?.generateTitle(file);
-						if (title) {
-							duration = await this.api.calculateDuration(
-								parseInt(projectId),
-								title,
-								this.settings.durationPeriodDays
-							);
+						// Update frontmatter with duration
+						const result = await this.frontmatterManager.onEnd(file, duration);
+						if (result.warning) {
+							new Notice(result.warning);
 						}
-					}
-
-					// Update frontmatter with duration (0 if no project)
-					const result = await this.frontmatterManager.onEnd(file, duration);
-					if (result.warning) {
-						new Notice(result.warning);
 					}
 				}
 			}

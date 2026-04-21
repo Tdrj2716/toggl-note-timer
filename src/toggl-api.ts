@@ -223,9 +223,8 @@ export class TogglApi {
 		);
 	}
 
-	// Calculate total duration for a specific project and description
+	// Calculate total duration for a specific description
 	async calculateDuration(
-		projectId: number,
 		description: string,
 		periodDays: number
 	): Promise<number> {
@@ -235,11 +234,10 @@ export class TogglApi {
 
 		const entries = await this.getTimeEntries(startDate, endDate);
 
-		// Filter entries by project and description, sum up durations
+		// Filter entries by description only, sum up durations
 		const totalSeconds = entries
 			.filter(
 				(entry) =>
-					entry.project_id === projectId &&
 					entry.description === description &&
 					entry.duration > 0 // Only completed entries
 			)

@@ -248,9 +248,9 @@ describe('TogglApi', () => {
 			];
 			mockRequestUrl.mockResolvedValueOnce(createMockApiResponse(entries));
 
-			const result = await api.calculateDuration(67890, 'Test', 7);
+			const result = await api.calculateDuration('Test', 7);
 
-			expect(result).toBe(5400); // 1800 + 3600
+			expect(result).toBe(6000); // 1800 + 3600 + 600 (all 'Test' entries regardless of project)
 		});
 
 		it('should exclude running entries (negative duration)', async () => {
@@ -268,7 +268,7 @@ describe('TogglApi', () => {
 			];
 			mockRequestUrl.mockResolvedValueOnce(createMockApiResponse(entries));
 
-			const result = await api.calculateDuration(67890, 'Test', 7);
+			const result = await api.calculateDuration('Test', 7);
 
 			expect(result).toBe(1800);
 		});

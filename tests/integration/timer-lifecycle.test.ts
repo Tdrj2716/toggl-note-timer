@@ -118,15 +118,15 @@ class MockTimerController {
 			}
 		}
 
-		// Calculate duration and update frontmatter
-		if (filePath && projectId) {
+		// Update frontmatter if file still exists
+		if (filePath) {
 			const file = this.mockApp.vault.getAbstractFileByPath(filePath);
 			if (file) {
 				const title = await this.entryTitleGenerator.generateTitle(
 					file as unknown as TFile
 				);
+				// Calculate duration by description only
 				const duration = await this.api.calculateDuration(
-					parseInt(projectId),
 					title,
 					this.settings.durationPeriodDays
 				);
@@ -462,6 +462,112 @@ describe('Timer Lifecycle Integration', () => {
 			};
 
 			await expect(controller.endTimer()).rejects.toThrow('No timer running');
+		});
+
+		it('should replace duration on second session (fix double-counting)', async () => {
+			// Session 1: Work 1 hour
+			const mockFile = createMockTFile({
+				path: 'projects/task.md',
+				basename: 'task',
+			});
+			controller.mockApp.vault.getAbstractFileByPath.mockReturnValue(mockFile);
+
+			let capturedFrontmatter: Record<string, unknown> = {};
+			controller.mockApp.fileManager.processFrontMatter.mockImplementation(
+				async (_file: TFile, callback: (fm: Record<string, unknown>) => void) => {
+					callback(capturedFrontmatter);
+				}
+			);
+
+			const firstStoppedEntry = createMockTimeEntry({ duration: 3600 });
+			const firstTimeEntries = [
+				createMockTimeEntry({
+					project_id: 67890,
+					description: 'task',
+					duration: 3600,
+				}),
+			];
+
+			mockRequestUrl
+				.mockResolvedValueOnce(createMockApiResponse(firstStoppedEntry))
+				.mockResolvedValueOnce(createMockApiResponse(firstTimeEntries));
+
+			await controller.endTimer();
+			expect(capturedFrontmatter['duration']).toBe(3600);
+
+			// Session 2: Work 30 min, total should be 5400 (not 9000)
+			controller.runningState = {
+				filePath: 'projects/task.md',
+				projectId: '67890',
+				startTime: '2024-01-15T12:00:00Z',
+				entryId: '123456790',
+			};
+
+			const secondStoppedEntry = createMockTimeEntry({ duration: 1800 });
+			const secondTimeEntries = [
+				createMockTimeEntry({ project_id: 67890, description: 'task', duration: 3600 }),
+				createMockTimeEntry({ project_id: 67890, description: 'task', duration: 1800 }),
+			];
+
+			mockRequestUrl
+				.mockResolvedValueOnce(createMockApiResponse(secondStoppedEntry))
+				.mockResolvedValueOnce(createMockApiResponse(secondTimeEntries));
+
+			await controller.endTimer();
+
+			// Should be 5400 (cumulative from Toggl), not 9000 (3600 + 5400)
+			expect(capturedFrontmatter['duration']).toBe(5400);
+		});
+
+		it('should calculate duration when projectId is null', async () => {
+			// Start with existing duration
+			const mockFile = createMockTFile({
+				path: 'projects/task.md',
+				basename: 'task',
+			});
+			controller.mockApp.vault.getAbstractFileByPath.mockReturnValue(mockFile);
+
+			let capturedFrontmatter: Record<string, unknown> = { duration: 7200 }; // 2 hours existing
+
+			controller.mockApp.fileManager.processFrontMatter.mockImplementation(
+				async (_file: TFile, callback: (fm: Record<string, unknown>) => void) => {
+					callback(capturedFrontmatter);
+				}
+			);
+
+			// Set up running state WITHOUT projectId
+			controller.runningState = {
+				filePath: 'projects/task.md',
+				projectId: null,  // No project ID
+				startTime: '2024-01-15T12:00:00Z',
+				entryId: '123456789',
+			};
+
+			const stoppedEntry = createMockTimeEntry({ duration: 1800 });
+			// Mock time entries response for calculateDuration
+			const timeEntries = [
+				createMockTimeEntry({
+					project_id: null,
+					description: 'task',
+					duration: 3600,
+				}),
+				createMockTimeEntry({
+					project_id: null,
+					description: 'task',
+					duration: 1800,
+				}),
+			];
+
+			mockRequestUrl
+				.mockResolvedValueOnce(createMockApiResponse(stoppedEntry))
+				.mockResolvedValueOnce(createMockApiResponse(timeEntries));
+
+			await controller.endTimer();
+
+			// Duration should be calculated (3600 + 1800 = 5400)
+			expect(capturedFrontmatter['duration']).toBe(5400);
+			// Status should be updated to "done"
+			expect(capturedFrontmatter['status']).toBe('done');
 		});
 	});
 
