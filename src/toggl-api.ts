@@ -210,6 +210,26 @@ export class TogglApi {
 		);
 	}
 
+	// Update a running time entry's project and start time
+	async updateEntry(
+		workspaceId: string,
+		entryId: number,
+		updates: { project_id: number | null; start: string; description: string | null }
+	): Promise<TogglTimeEntry> {
+		return this.request<TogglTimeEntry>(
+			'PUT',
+			`/workspaces/${workspaceId}/time_entries/${entryId}`,
+			{
+				workspace_id: parseInt(workspaceId),
+				project_id: updates.project_id,
+				start: updates.start,
+				description: updates.description,
+				duration: -1,
+				created_with: 'obsidian-toggl-note-timer',
+			}
+		);
+	}
+
 	// Get time entries for duration calculation
 	async getTimeEntries(
 		startDate: Date,

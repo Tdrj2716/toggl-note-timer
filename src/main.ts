@@ -22,6 +22,7 @@ const DEFAULT_RUNNING_STATE: RunningState = {
 	projectId: null,
 	startTime: null,
 	entryId: null,
+	description: null,
 };
 
 export default class TogglNoteTimerPlugin extends Plugin {
@@ -203,6 +204,7 @@ export default class TogglNoteTimerPlugin extends Plugin {
 				projectId: projectId ? projectId.toString() : null,
 				startTime: entry.start,
 				entryId: entry.id.toString(),
+				description: title,
 			};
 			await this.saveRunningState();
 
@@ -315,6 +317,38 @@ export default class TogglNoteTimerPlugin extends Plugin {
 			new Notice('Timer ended');
 		} catch (error) {
 			this.showError(error, 'Failed to end timer');
+			throw error;
+		}
+	}
+
+	// Update a running entry's project and start time
+	async updateRunningEntry(projectId: number | null, startTime: string): Promise<void> {
+		if (!this.api || !this.settings.workspaceId) {
+			new Notice('Plugin not properly initialized');
+			return;
+		}
+		if (!this.runningState.entryId) {
+			new Notice('No timer running');
+			return;
+		}
+		try {
+			await this.api.updateEntry(
+				this.settings.workspaceId,
+				parseInt(this.runningState.entryId),
+				{
+					project_id: projectId,
+					start: startTime,
+					description: this.runningState.description,
+				}
+			);
+			this.runningState = {
+				...this.runningState,
+				projectId: projectId !== null ? projectId.toString() : null,
+				startTime: startTime,
+			};
+			await this.saveRunningState();
+		} catch (error) {
+			this.showError(error, 'Failed to update timer');
 			throw error;
 		}
 	}

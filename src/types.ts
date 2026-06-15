@@ -63,6 +63,7 @@ export interface RunningState {
 	projectId: string | null;
 	startTime: string | null; // ISO8601
 	entryId: string | null;
+	description: string | null;
 }
 
 // Toggl API types
