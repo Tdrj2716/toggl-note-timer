@@ -1,4 +1,4 @@
-import { ItemView, WorkspaceLeaf, TFile, DropdownComponent } from 'obsidian';
+import { ItemView, WorkspaceLeaf, TFile, normalizePath, setIcon } from 'obsidian';
 import TogglNoteTimerPlugin from './main';
 import { TogglProject } from './types';
 
@@ -9,7 +9,6 @@ export class TogglNoteTimerView extends ItemView {
 
 	// UI elements
 	private rootEl: HTMLElement | null = null;
-	private projectDropdown: DropdownComponent | null = null;
 	private fileNameEl: HTMLElement | null = null;
 	private parentProjectEl: HTMLElement | null = null;
 	private warningEl: HTMLElement | null = null;
@@ -88,21 +87,10 @@ export class TogglNoteTimerView extends ItemView {
 		// Header
 		this.rootEl.createEl('h4', { text: 'Toggl Note Timer' });
 
-		// Project selection
-		const projectSection = this.rootEl.createDiv({ cls: 'setting-item' });
-		projectSection.createEl('div', { text: 'Toggl Project', cls: 'setting-item-name' });
-		const projectControl = projectSection.createDiv({ cls: 'setting-item-control' });
-
-		this.projectDropdown = new DropdownComponent(projectControl);
-		this.projectDropdown.addOption('', 'Select a project...');
-		for (const project of this.plugin.projects) {
-			this.projectDropdown.addOption(project.id.toString(), project.name);
-		}
-		this.projectDropdown.setValue(this.selectedProjectId);
-		this.projectDropdown.onChange((value) => {
-			this.selectedProjectId = value;
-			this.updateStartButton();
-		});
+		// Project selection (stacked: label above custom dropdown)
+		const projectSection = this.rootEl.createDiv({ cls: 'toggl-project-section' });
+		projectSection.createEl('div', { text: 'Toggl Project', cls: 'toggl-section-label' });
+		this.renderProjectDropdown(projectSection);
 
 		// Current file display
 		const fileSection = this.rootEl.createDiv({ cls: 'toggl-info-item' });
@@ -119,13 +107,18 @@ export class TogglNoteTimerView extends ItemView {
 		// Warning area
 		this.warningEl = this.rootEl.createDiv({ cls: 'toggl-warning' });
 
-		// Start button
+		// Buttons
 		const buttonSection = this.rootEl.createDiv({ cls: 'toggl-button-section' });
-		this.startButton = buttonSection.createEl('button', {
-			text: 'Start',
-			cls: 'mod-cta',
-		});
-		this.startButton.addEventListener('click', () => this.handleStart());
+		this.startButton = this.createActionButton(
+			buttonSection,
+			'play', 'Start', 'mod-cta',
+			() => this.handleStart()
+		);
+		this.endButton = this.createActionButton(
+			buttonSection,
+			'check-circle', 'Finish', '',
+			() => this.handleFinishIdle()
+		);
 
 		// Update current file display
 		await this.updateCurrentFile();
@@ -177,15 +170,16 @@ export class TogglNoteTimerView extends ItemView {
 
 		// Buttons
 		const buttonSection = this.rootEl.createDiv({ cls: 'toggl-button-section' });
-
-		this.stopButton = buttonSection.createEl('button', { text: 'Stop' });
-		this.stopButton.addEventListener('click', () => this.handleStop());
-
-		this.endButton = buttonSection.createEl('button', {
-			text: 'End',
-			cls: 'mod-warning',
-		});
-		this.endButton.addEventListener('click', () => this.handleEnd());
+		this.stopButton = this.createActionButton(
+			buttonSection,
+			'pause', 'Stop', '',
+			() => this.handleStop()
+		);
+		this.endButton = this.createActionButton(
+			buttonSection,
+			'check-circle', 'Finish', 'mod-cta',
+			() => this.handleEnd()
+		);
 	}
 
 	private async updateCurrentFile(): Promise<void> {
@@ -233,7 +227,7 @@ export class TogglNoteTimerView extends ItemView {
 
 		// Check folder restriction
 		if (this.plugin.settings.folderRestrictionEnabled) {
-			const targetFolder = this.plugin.settings.targetFolder;
+			const targetFolder = normalizePath(this.plugin.settings.targetFolder);
 			if (targetFolder && !file.path.startsWith(targetFolder)) {
 				return {
 					allowed: false,
@@ -246,12 +240,11 @@ export class TogglNoteTimerView extends ItemView {
 	}
 
 	private updateStartButton(): void {
-		if (!this.startButton) return;
-
 		const activeFile = this.app.workspace.getActiveFile();
 		const canStart = this.canStartTimer(activeFile);
 
-		this.startButton.disabled = !canStart.allowed;
+		if (this.startButton) this.startButton.disabled = !canStart.allowed;
+		if (this.endButton) this.endButton.disabled = !canStart.allowed;
 	}
 
 	private async handleStart(): Promise<void> {
@@ -319,6 +312,111 @@ export class TogglNoteTimerView extends ItemView {
 			.padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
 
 		this.timerDisplayEl.setText(formatted);
+	}
+
+	private createActionButton(
+		container: HTMLElement,
+		icon: string,
+		label: string,
+		cls: string,
+		onClick: () => void
+	): HTMLButtonElement {
+		const btn = container.createEl('button', { cls: `toggl-action-button${cls ? ' ' + cls : ''}` });
+		const mainRow = btn.createDiv({ cls: 'toggl-button-main' });
+		setIcon(mainRow, icon);
+		mainRow.createSpan({ text: label, cls: 'toggl-button-label' });
+		btn.addEventListener('click', onClick);
+		return btn;
+	}
+
+	private async handleFinishIdle(): Promise<void> {
+		const activeFile = this.app.workspace.getActiveFile();
+		if (!activeFile) return;
+		try {
+			await this.plugin.writeFileDuration(activeFile);
+		} catch (error) {
+			console.error('Failed to write duration:', error);
+		}
+	}
+
+	private renderProjectDropdown(container: HTMLElement): void {
+		const wrap = container.createDiv({ cls: 'toggl-project-select' });
+		const trigger = wrap.createDiv({ cls: 'toggl-project-select-trigger' });
+		const menu = wrap.createDiv({ cls: 'toggl-project-select-menu' });
+		menu.style.display = 'none';
+
+		let selectedOptionEl: HTMLElement | null = null;
+
+		const renderTrigger = (projectId: string) => {
+			trigger.empty();
+			const project = this.plugin.projects.find(p => p.id.toString() === projectId);
+			if (project) {
+				const dot = trigger.createSpan({ cls: 'toggl-project-dot' });
+				dot.style.backgroundColor = project.color;
+				trigger.createSpan({ text: project.name, cls: 'toggl-project-select-text' });
+			} else {
+				trigger.createSpan({ text: 'Select a project...', cls: 'toggl-project-select-text toggl-project-placeholder' });
+			}
+			trigger.createSpan({ cls: 'toggl-project-chevron', text: '▾' });
+		};
+
+		const selectOption = (optionEl: HTMLElement, value: string) => {
+			if (selectedOptionEl) selectedOptionEl.removeClass('is-selected');
+			selectedOptionEl = optionEl;
+			optionEl.addClass('is-selected');
+			this.selectedProjectId = value;
+			renderTrigger(value);
+			menu.style.display = 'none';
+			this.updateStartButton();
+		};
+
+		// Empty option
+		const emptyOption = menu.createDiv({ cls: 'toggl-project-option' });
+		emptyOption.createSpan({ text: 'No project', cls: 'toggl-project-select-text toggl-project-placeholder' });
+		emptyOption.addEventListener('click', () => selectOption(emptyOption, ''));
+		if (this.selectedProjectId === '') {
+			selectedOptionEl = emptyOption;
+			emptyOption.addClass('is-selected');
+		}
+
+		for (const project of this.plugin.projects) {
+			const option = menu.createDiv({ cls: 'toggl-project-option' });
+			const dot = option.createSpan({ cls: 'toggl-project-dot' });
+			dot.style.backgroundColor = project.color;
+			option.createSpan({ text: project.name, cls: 'toggl-project-select-text' });
+			option.addEventListener('click', () => selectOption(option, project.id.toString()));
+			if (this.selectedProjectId === project.id.toString()) {
+				selectedOptionEl = option;
+				option.addClass('is-selected');
+			}
+		}
+
+		// Toggle menu open/closed
+		let outsideHandler: ((e: MouseEvent) => void) | null = null;
+
+		trigger.addEventListener('click', (e) => {
+			e.stopPropagation();
+			const isOpen = menu.style.display !== 'none';
+			if (isOpen) {
+				menu.style.display = 'none';
+				if (outsideHandler) {
+					document.removeEventListener('click', outsideHandler);
+					outsideHandler = null;
+				}
+			} else {
+				menu.style.display = 'block';
+				outsideHandler = (ev: MouseEvent) => {
+					if (!wrap.contains(ev.target as Node)) {
+						menu.style.display = 'none';
+						document.removeEventListener('click', outsideHandler!);
+						outsideHandler = null;
+					}
+				};
+				document.addEventListener('click', outsideHandler);
+			}
+		});
+
+		renderTrigger(this.selectedProjectId);
 	}
 
 	// Public method to refresh the view

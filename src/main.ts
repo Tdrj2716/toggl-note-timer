@@ -31,7 +31,6 @@ export default class TogglNoteTimerPlugin extends Plugin {
 	projects: TogglProject[] = [];
 	frontmatterManager: FrontmatterManager | null = null;
 	entryTitleGenerator: EntryTitleGenerator | null = null;
-	private view: TogglNoteTimerView | null = null;
 	private syncIntervalId: number | null = null;
 
   getIcon(): string {
@@ -56,8 +55,7 @@ export default class TogglNoteTimerPlugin extends Plugin {
 
 		// Register view
 		this.registerView(VIEW_TYPE_TOGGL_TIMER, (leaf) => {
-			this.view = new TogglNoteTimerView(leaf, this);
-			return this.view;
+			return new TogglNoteTimerView(leaf, this);
 		});
 
 		// Add settings tab
@@ -83,16 +81,10 @@ export default class TogglNoteTimerPlugin extends Plugin {
 		// Start periodic sync if there's a running entry
 		this.startPeriodicSync();
 
-		console.log('Toggl Note Timer plugin loaded');
 	}
 
 	onunload(): void {
-		// Stop periodic sync
 		this.stopPeriodicSync();
-
-		// Detach view leaves
-		this.app.workspace.detachLeavesOfType(VIEW_TYPE_TOGGL_TIMER);
-		console.log('Toggl Note Timer plugin unloaded');
 	}
 
 	async activateView(): Promise<void> {
@@ -327,10 +319,41 @@ export default class TogglNoteTimerPlugin extends Plugin {
 		}
 	}
 
+	// Write accumulated duration for a file without stopping a running timer
+	async writeFileDuration(file: TFile): Promise<void> {
+		if (!this.api || !this.entryTitleGenerator || !this.frontmatterManager) {
+			new Notice('Plugin not properly initialized');
+			return;
+		}
+
+		try {
+			const title = await this.entryTitleGenerator.generateTitle(file);
+			if (!title) {
+				new Notice('Could not generate entry title for this file');
+				return;
+			}
+
+			const duration = await this.api.calculateDuration(
+				title,
+				this.settings.durationPeriodDays
+			);
+			const result = await this.frontmatterManager.onEnd(file, duration);
+			if (result.warning) {
+				new Notice(result.warning);
+			}
+
+			new Notice('Duration written to note');
+		} catch (error) {
+			this.showError(error, 'Failed to write duration');
+		}
+	}
+
 	// Refresh view
 	async refreshView(): Promise<void> {
-		if (this.view) {
-			await this.view.refresh();
+		for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_TOGGL_TIMER)) {
+			if (leaf.view instanceof TogglNoteTimerView) {
+				await leaf.view.refresh();
+			}
 		}
 	}
 
@@ -346,7 +369,6 @@ export default class TogglNoteTimerPlugin extends Plugin {
 				// Check if the running entry matches our saved state
 				if (currentEntry.id.toString() === this.runningState.entryId) {
 					// Entry is still running, state is valid
-					console.log('Restored running state for entry:', currentEntry.id);
 					return;
 				}
 			}
@@ -354,14 +376,11 @@ export default class TogglNoteTimerPlugin extends Plugin {
 			if (currentEntry && !this.runningState.entryId) {
 				// There's a running entry in Toggl but we don't have it saved
 				// This might be from another device or session
-				// We could try to match it to a file, but for now just log it
-				console.log('Found running entry in Toggl not tracked locally:', currentEntry.id);
 			}
 
 			if (!currentEntry && this.runningState.entryId) {
 				// We have a saved state but no running entry in Toggl
 				// The entry was stopped externally, clear our state
-				console.log('Entry was stopped externally, clearing local state');
 				this.runningState = DEFAULT_RUNNING_STATE;
 				await this.saveRunningState();
 				await this.refreshView();
@@ -387,8 +406,6 @@ export default class TogglNoteTimerPlugin extends Plugin {
 
 		// Register the interval so it's cleared on plugin unload
 		this.registerInterval(this.syncIntervalId);
-
-		console.log(`Started periodic sync every ${this.settings.syncIntervalMinutes} minutes`);
 	}
 
 	// Stop periodic sync
@@ -411,7 +428,6 @@ export default class TogglNoteTimerPlugin extends Plugin {
 
 			if (!currentEntry) {
 				// Entry was stopped externally
-				console.log('Entry stopped externally during sync');
 				new Notice('Timer was stopped externally');
 
 				// Update frontmatter if file still exists
@@ -434,7 +450,6 @@ export default class TogglNoteTimerPlugin extends Plugin {
 
 			if (currentEntry.id.toString() !== this.runningState.entryId) {
 				// A different entry is running
-				console.log('Different entry running, clearing local state');
 				new Notice('A different timer is running in Toggl');
 
 				this.runningState = DEFAULT_RUNNING_STATE;

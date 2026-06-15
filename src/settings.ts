@@ -1,4 +1,4 @@
-import { App, Notice, PluginSettingTab, Setting } from 'obsidian';
+import { App, Notice, PluginSettingTab, Setting, TextComponent } from 'obsidian';
 import TogglNoteTimerPlugin from './main';
 import { TogglApi } from './toggl-api';
 import { TogglWorkspace, SeparatorType, DurationUnit } from './types';
@@ -19,18 +19,33 @@ export class TogglNoteTimerSettingTab extends PluginSettingTab {
 		// ===== Toggl API Settings =====
 		containerEl.createEl('h3', { text: 'Toggl API Settings' });
 
+		let tokenInput: TextComponent;
+		let tokenVisible = false;
+
 		new Setting(containerEl)
 			.setName('API Token')
 			.setDesc('Your Toggl Track API token. Find it at Profile Settings > API Token on Toggl app.')
-			.addText((text) =>
+			.addText((text) => {
+				tokenInput = text;
+				text.inputEl.type = 'password';
 				text
 					.setPlaceholder('Enter your API token')
 					.setValue(this.plugin.settings.apiToken)
 					.onChange(async (value) => {
 						this.plugin.settings.apiToken = value;
 						await this.plugin.saveSettings();
-					})
-			)
+					});
+			})
+			.addExtraButton((button) => {
+				button
+					.setIcon('eye')
+					.setTooltip('Show/Hide token')
+					.onClick(() => {
+						tokenVisible = !tokenVisible;
+						tokenInput.inputEl.type = tokenVisible ? 'text' : 'password';
+						button.setIcon(tokenVisible ? 'eye-off' : 'eye');
+					});
+			})
 			.addButton((button) =>
 				button.setButtonText('Validate').onClick(async () => {
 					if (!this.plugin.settings.apiToken) {
@@ -59,16 +74,12 @@ export class TogglNoteTimerSettingTab extends PluginSettingTab {
 				.addDropdown((dropdown) => {
 					dropdown.addOption('', 'Select a workspace...');
 					for (const workspace of this.workspaces) {
-						dropdown.addOption(
-							workspace.id.toString(),
-							workspace.name
-						);
+						dropdown.addOption(workspace.id.toString(), workspace.name);
 					}
 					dropdown.setValue(this.plugin.settings.workspaceId);
 					dropdown.onChange(async (value) => {
 						this.plugin.settings.workspaceId = value;
 						await this.plugin.saveSettings();
-						// Reload projects when workspace changes
 						await this.plugin.loadProjects();
 					});
 				});
@@ -86,26 +97,26 @@ export class TogglNoteTimerSettingTab extends PluginSettingTab {
 					.onChange(async (value) => {
 						this.plugin.settings.folderRestrictionEnabled = value;
 						await this.plugin.saveSettings();
-						this.display();
+						targetFolderSetting.settingEl.style.display = value ? '' : 'none';
 					})
 			);
 
-		if (this.plugin.settings.folderRestrictionEnabled) {
-			new Setting(containerEl)
-				.setName('Target folder')
-				.setDesc('Path to the folder containing trackable files.')
-				.addText((text) =>
-					text
-						.setPlaceholder('e.g., Projects/Tasks')
-						.setValue(this.plugin.settings.targetFolder)
-						.onChange(async (value) => {
-							this.plugin.settings.targetFolder = value;
-							await this.plugin.saveSettings();
-						})
-				);
-		}
+		const targetFolderSetting = new Setting(containerEl)
+			.setName('Target folder')
+			.setDesc('Path to the folder containing trackable files.')
+			.addText((text) =>
+				text
+					.setPlaceholder('e.g., Projects/Tasks')
+					.setValue(this.plugin.settings.targetFolder)
+					.onChange(async (value) => {
+						this.plugin.settings.targetFolder = value;
+						await this.plugin.saveSettings();
+					})
+			);
+		targetFolderSetting.settingEl.style.display =
+			this.plugin.settings.folderRestrictionEnabled ? '' : 'none';
 
-		// ===== Parent Project Settings =====
+		// ===== Parent Item Settings =====
 		containerEl.createEl('h3', { text: 'Parent Item Settings' });
 
 		new Setting(containerEl)
@@ -117,55 +128,63 @@ export class TogglNoteTimerSettingTab extends PluginSettingTab {
 					.onChange(async (value) => {
 						this.plugin.settings.parentProjectEnabled = value;
 						await this.plugin.saveSettings();
-						this.display();
+						updateParentVisibility(value, this.plugin.settings.separatorType);
 					})
 			);
 
-		if (this.plugin.settings.parentProjectEnabled) {
-			new Setting(containerEl)
-				.setName('Parent item key')
-				.setDesc('Frontmatter key name for parent item.')
-				.addText((text) =>
-					text
-						.setPlaceholder('project')
-						.setValue(this.plugin.settings.parentProjectKey)
-						.onChange(async (value) => {
-							this.plugin.settings.parentProjectKey = value;
-							await this.plugin.saveSettings();
-						})
-				);
-
-			new Setting(containerEl)
-				.setName('Separator type')
-				.setDesc('Separator between parent item and file name.')
-				.addDropdown((dropdown) => {
-					dropdown.addOption('none', 'None');
-					dropdown.addOption('space', 'Space');
-					dropdown.addOption('slash', '/ (Slash)');
-					dropdown.addOption('custom', 'Custom');
-					dropdown.setValue(this.plugin.settings.separatorType);
-					dropdown.onChange(async (value) => {
-						this.plugin.settings.separatorType = value as SeparatorType;
+		const parentProjectKeySetting = new Setting(containerEl)
+			.setName('Parent item key')
+			.setDesc('Frontmatter key name for parent item.')
+			.addText((text) =>
+				text
+					.setPlaceholder('project')
+					.setValue(this.plugin.settings.parentProjectKey)
+					.onChange(async (value) => {
+						this.plugin.settings.parentProjectKey = value;
 						await this.plugin.saveSettings();
-						this.display();
-					});
-				});
+					})
+			);
 
-			if (this.plugin.settings.separatorType === 'custom') {
-				new Setting(containerEl)
-					.setName('Custom separator')
-					.setDesc('Enter your custom separator string.')
-					.addText((text) =>
-						text
-							.setPlaceholder(' > ')
-							.setValue(this.plugin.settings.customSeparator)
-							.onChange(async (value) => {
-								this.plugin.settings.customSeparator = value;
-								await this.plugin.saveSettings();
-							})
-					);
-			}
-		}
+		const separatorTypeSetting = new Setting(containerEl)
+			.setName('Separator type')
+			.setDesc('Separator between parent item and file name.')
+			.addDropdown((dropdown) => {
+				dropdown.addOption('none', 'None');
+				dropdown.addOption('space', 'Space');
+				dropdown.addOption('slash', '/ (Slash)');
+				dropdown.addOption('custom', 'Custom');
+				dropdown.setValue(this.plugin.settings.separatorType);
+				dropdown.onChange(async (value) => {
+					this.plugin.settings.separatorType = value as SeparatorType;
+					await this.plugin.saveSettings();
+					customSeparatorSetting.settingEl.style.display =
+						this.plugin.settings.parentProjectEnabled && value === 'custom' ? '' : 'none';
+				});
+			});
+
+		const customSeparatorSetting = new Setting(containerEl)
+			.setName('Custom separator')
+			.setDesc('Enter your custom separator string.')
+			.addText((text) =>
+				text
+					.setPlaceholder(' > ')
+					.setValue(this.plugin.settings.customSeparator)
+					.onChange(async (value) => {
+						this.plugin.settings.customSeparator = value;
+						await this.plugin.saveSettings();
+					})
+			);
+
+		const updateParentVisibility = (enabled: boolean, sep: string) => {
+			parentProjectKeySetting.settingEl.style.display = enabled ? '' : 'none';
+			separatorTypeSetting.settingEl.style.display = enabled ? '' : 'none';
+			customSeparatorSetting.settingEl.style.display =
+				enabled && sep === 'custom' ? '' : 'none';
+		};
+		updateParentVisibility(
+			this.plugin.settings.parentProjectEnabled,
+			this.plugin.settings.separatorType
+		);
 
 		// ===== Duration Settings =====
 		containerEl.createEl('h3', { text: 'Duration Settings' });
@@ -198,7 +217,7 @@ export class TogglNoteTimerSettingTab extends PluginSettingTab {
 			});
 
 		new Setting(containerEl)
-			.setName('Duration calculation period')
+			.setName('Aggregation period')
 			.setDesc('Number of days to include when calculating total duration.')
 			.addSlider((slider) =>
 				slider
@@ -240,63 +259,67 @@ export class TogglNoteTimerSettingTab extends PluginSettingTab {
 					.onChange(async (value) => {
 						this.plugin.settings.statusEnabled = value;
 						await this.plugin.saveSettings();
-						this.display();
+						updateStatusVisibility(value);
 					})
 			);
 
-		if (this.plugin.settings.statusEnabled) {
-			new Setting(containerEl)
-				.setName('Status key')
-				.setDesc('Frontmatter key name for status.')
-				.addText((text) =>
-					text
-						.setPlaceholder('status')
-						.setValue(this.plugin.settings.statusKey)
-						.onChange(async (value) => {
-							this.plugin.settings.statusKey = value;
-							await this.plugin.saveSettings();
-						})
-				);
+		const statusKeySetting = new Setting(containerEl)
+			.setName('Status key')
+			.setDesc('Frontmatter key name for status.')
+			.addText((text) =>
+				text
+					.setPlaceholder('status')
+					.setValue(this.plugin.settings.statusKey)
+					.onChange(async (value) => {
+						this.plugin.settings.statusKey = value;
+						await this.plugin.saveSettings();
+					})
+			);
 
-			new Setting(containerEl)
-				.setName('Start value')
-				.setDesc('Status value when timer starts (running).')
-				.addText((text) =>
-					text
-						.setPlaceholder('in progress')
-						.setValue(this.plugin.settings.statusValueStart)
-						.onChange(async (value) => {
-							this.plugin.settings.statusValueStart = value;
-							await this.plugin.saveSettings();
-						})
-				);
+		const statusStartSetting = new Setting(containerEl)
+			.setName('Start value')
+			.setDesc('Status value when timer starts (running).')
+			.addText((text) =>
+				text
+					.setPlaceholder('in progress')
+					.setValue(this.plugin.settings.statusValueStart)
+					.onChange(async (value) => {
+						this.plugin.settings.statusValueStart = value;
+						await this.plugin.saveSettings();
+					})
+			);
 
-			new Setting(containerEl)
-				.setName('Stop value')
-				.setDesc('Status value when timer stops (paused).')
-				.addText((text) =>
-					text
-						.setPlaceholder('pending')
-						.setValue(this.plugin.settings.statusValueStop)
-						.onChange(async (value) => {
-							this.plugin.settings.statusValueStop = value;
-							await this.plugin.saveSettings();
-						})
-				);
+		const statusStopSetting = new Setting(containerEl)
+			.setName('Stop value')
+			.setDesc('Status value when timer stops (paused).')
+			.addText((text) =>
+				text
+					.setPlaceholder('pending')
+					.setValue(this.plugin.settings.statusValueStop)
+					.onChange(async (value) => {
+						this.plugin.settings.statusValueStop = value;
+						await this.plugin.saveSettings();
+					})
+			);
 
-			new Setting(containerEl)
-				.setName('End value')
-				.setDesc('Status value when timer ends (completed).')
-				.addText((text) =>
-					text
-						.setPlaceholder('done')
-						.setValue(this.plugin.settings.statusValueEnd)
-						.onChange(async (value) => {
-							this.plugin.settings.statusValueEnd = value;
-							await this.plugin.saveSettings();
-						})
-				);
-		}
+		const statusEndSetting = new Setting(containerEl)
+			.setName('End value')
+			.setDesc('Status value when timer ends (completed).')
+			.addText((text) =>
+				text
+					.setPlaceholder('done')
+					.setValue(this.plugin.settings.statusValueEnd)
+					.onChange(async (value) => {
+						this.plugin.settings.statusValueEnd = value;
+						await this.plugin.saveSettings();
+					})
+			);
+
+		const updateStatusVisibility = (enabled: boolean) => {
+			[statusKeySetting, statusStartSetting, statusStopSetting, statusEndSetting]
+				.forEach(s => { s.settingEl.style.display = enabled ? '' : 'none'; });
+		};
+		updateStatusVisibility(this.plugin.settings.statusEnabled);
 	}
 
 	private async loadWorkspaces(): Promise<void> {
